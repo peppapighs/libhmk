@@ -20,11 +20,19 @@
 #include "hardware/hardware.h"
 #include "lib/bitmap.h"
 
+#define EMA_FRACTION_BITS 16
+
+// Store the fractional bits of the EMA results to reduce rounding errors.
+static int32_t ema_state[NUM_KEYS];
+
 // Exponential moving average (EMA) filter
-#define EMA(x, y)                                                              \
-  (((uint32_t)(x) +                                                            \
-    ((uint32_t)(y) * ((1 << MATRIX_EMA_ALPHA_EXPONENT) - 1))) >>               \
-   MATRIX_EMA_ALPHA_EXPONENT)
+__attribute__((always_inline)) static inline uint16_t
+matrix_filter(uint8_t key, uint16_t value) {
+  ema_state[key] += (((int32_t)value << EMA_FRACTION_BITS) - ema_state[key]) >>
+                    MATRIX_EMA_ALPHA_EXPONENT;
+  return (uint16_t)((ema_state[key] + (1 << (EMA_FRACTION_BITS - 1))) >>
+                    EMA_FRACTION_BITS);
+}
 
 __attribute__((always_inline)) static inline uint16_t
 matrix_analog_read(uint8_t key) {
@@ -58,6 +66,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
 
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
     key_matrix[i].adc_filtered = eeconfig->calibration.initial_rest_value;
+    ema_state[i] = (int32_t)eeconfig->calibration.initial_rest_value
+                   << EMA_FRACTION_BITS;
     key_matrix[i].adc_rest_value = eeconfig->calibration.initial_rest_value;
     key_matrix[i].adc_bottom_out_value =
         matrix_bottom_out_value(i, eeconfig->calibration.initial_rest_value);
@@ -76,28 +86,33 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
 
     for (uint32_t i = 0; i < NUM_KEYS; i++) {
       const uint16_t new_adc_filtered =
-          EMA(matrix_analog_read(i), key_matrix[i].adc_filtered);
+          matrix_filter((uint8_t)i, matrix_analog_read((uint8_t)i));
 
       key_matrix[i].adc_filtered = new_adc_filtered;
 
-      if (new_adc_filtered + MATRIX_CALIBRATION_EPSILON <=
-          key_matrix[i].adc_rest_value)
-        // Only update the rest value if the new value is smaller and the
-        // difference is at least the calibration epsilon
+      // Track the smallest value seen during the calibration
+      if (new_adc_filtered < key_matrix[i].adc_rest_value)
         key_matrix[i].adc_rest_value = new_adc_filtered;
-
-      // Update the bottom-out value to be the minimum bottom-out value based on
-      // the updated rest value
-      key_matrix[i].adc_bottom_out_value =
-          matrix_bottom_out_value(i, key_matrix[i].adc_rest_value);
     }
+  }
+
+  for (uint32_t i = 0; i < NUM_KEYS; i++) {
+    // Save the rest value just above the noise. Otherwise, the noise of a
+    // released key makes the travel distance flicker.
+    key_matrix[i].adc_rest_value =
+        M_MIN(key_matrix[i].adc_rest_value + MATRIX_CALIBRATION_EPSILON,
+              ADC_MAX_VALUE);
+    // Update the bottom-out value to be the minimum bottom-out value based on
+    // the updated rest value
+    key_matrix[i].adc_bottom_out_value =
+        matrix_bottom_out_value(i, key_matrix[i].adc_rest_value);
   }
 }
 
 void matrix_scan(void) {
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
     const uint16_t new_adc_filtered =
-        EMA(matrix_analog_read(i), key_matrix[i].adc_filtered);
+        matrix_filter((uint8_t)i, matrix_analog_read((uint8_t)i));
     const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
 
     key_matrix[i].adc_filtered = new_adc_filtered;
