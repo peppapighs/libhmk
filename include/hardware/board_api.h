@@ -24,12 +24,23 @@
 /**
  * @brief Initialize the board
  *
- * This function should initialize the clock, GPIO, and any other peripherals
- * needed by the board. It will be called at the beginning of the program.
+ * This function enters the bootloader if the bootloader flag is set. Otherwise,
+ * it calls `board_driver_init()`. It will be called at the beginning of the
+ * program.
  *
  * @return None
  */
 void board_init(void);
+
+/**
+ * @brief Initialize the hardware driver
+ *
+ * This function should initialize the clock, GPIO, and any other peripherals
+ * needed by the board. It will be called by `board_init()`.
+ *
+ * @return None
+ */
+void board_driver_init(void);
 
 /**
  * @brief Error handler

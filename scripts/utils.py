@@ -13,7 +13,7 @@
 
 import os
 from drivers import *
-from schema.keyboard import Keyboard
+from schema.keyboard import Keyboard, KeyboardAnalog, KeyboardAnalogPowerMode
 
 
 class CompilerFlags:
@@ -85,6 +85,38 @@ def to_slice_def(name: str, arr: list | bytes):
 # Get the ADC resolution, or default to the maximum resolution supported by the MCU
 def get_adc_resolution(kb_json: Keyboard, driver: Driver):
     return kb_json.analog.adc_resolution or driver.metadata.adc.max_resolution
+
+
+# Get the ADC channels in each scan group, and the matrix containing the key index for each scan group,
+# each multiplexer input channel, and each ADC channel in the scan group
+def get_scan_groups(analog: KeyboardAnalog, driver: Driver):
+    adc = driver.metadata.adc
+    num_mux_channels = 1 << len(analog.mux.select) if analog.mux is not None else 1
+
+    # Mapping from ADC channels to the key index for each multiplexer input channel
+    inputs: dict[int, list[int]] = {}
+    if analog.mux is not None:
+        inputs.update(zip(adc.to_adc_inputs(analog.mux.input), analog.mux.matrix))
+    if analog.raw is not None:
+        for channel, key in zip(adc.to_adc_inputs(analog.raw.input), analog.raw.vector):
+            inputs[channel] = [key] * num_mux_channels
+
+    groups = [list(inputs)]
+    if (
+        analog.power is not None
+        and analog.power.mode == KeyboardAnalogPowerMode.CYCLE
+        and len(analog.power.groups) > 1
+    ):
+        groups = [adc.to_adc_inputs(group.input or []) for group in analog.power.groups]
+        # Repeat the last input of the smaller groups, so that every group has the same size.
+        size = max(len(group) for group in groups)
+        groups = [group + [group[-1]] * (size - len(group)) for group in groups]
+
+    matrix = [
+        [[inputs[channel][i] for channel in group] for i in range(num_mux_channels)]
+        for group in groups
+    ]
+    return groups, matrix
 
 
 # Resolve per-profile default keymaps

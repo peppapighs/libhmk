@@ -22,6 +22,7 @@
 #include "hid.h"
 #include "layout.h"
 #include "matrix.h"
+#include "sensor_power.h"
 #include "tusb.h"
 #include "wear_leveling.h"
 #include "xinput.h"
@@ -51,6 +52,8 @@ int main(void) {
 
   while (1) {
     tud_task();
+    sensor_power_task();
+    hid_task();
 
     command_task();
     analog_task();

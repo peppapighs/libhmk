@@ -22,6 +22,6 @@ uint32_t flash_sector_size(uint32_t sector) {
   static const uint32_t flash_sector_sizes[] = FLASH_SECTOR_SIZES;
   return sector < FLASH_NUM_SECTORS ? flash_sector_sizes[sector] : 0;
 #else
-#error "FLASH_UNIFORM_SECTOR_SIZE or FLASH_SECTOR_SIZES must be defined"
+#error "FLASH_SECTOR_SIZE or FLASH_SECTOR_SIZES must be defined"
 #endif
 }

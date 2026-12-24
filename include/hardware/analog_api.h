@@ -24,60 +24,62 @@
 // Maximum ADC value
 #define ADC_MAX_VALUE ((1 << ADC_RESOLUTION) - 1)
 
-#if !defined(ADC_NUM_MUX_INPUTS)
-// Number of ADC inputs that are connected to the multiplexer
-#define ADC_NUM_MUX_INPUTS 0
-#endif
-
-#if ADC_NUM_MUX_INPUTS > 0
-#if !defined(ADC_MUX_INPUT_CHANNELS)
-#error "ADC_MUX_INPUT_CHANNELS is not defined"
+#if !defined(ADC_CHANNEL_PORTS) || !defined(ADC_CHANNEL_PINS)
+#error "ADC_CHANNEL_PORTS and ADC_CHANNEL_PINS are not defined"
 #endif
 
 #if !defined(ADC_NUM_MUX_SELECT_PINS)
-#error "ADC_NUM_MUX_SELECT_PINS is not defined"
+// Number of multiplexer select pins. If zero, there are no multiplexers.
+#define ADC_NUM_MUX_SELECT_PINS 0
 #endif
 
-#if !defined(ADC_MUX_SELECT_PORTS)
-#error "ADC_MUX_SELECT_PORTS is not defined"
-#endif
+// Number of input channels of each multiplexer
+#define ADC_NUM_MUX_CHANNELS (1 << ADC_NUM_MUX_SELECT_PINS)
 
-#if !defined(ADC_MUX_SELECT_PINS)
-#error "ADC_MUX_SELECT_PINS is not defined"
-#endif
-
-#if !defined(ADC_MUX_INPUT_MATRIX)
-#error "ADC_MUX_INPUT_MATRIX is not defined"
+#if ADC_NUM_MUX_SELECT_PINS > 0
+#if !defined(ADC_MUX_SELECT_PORTS) || !defined(ADC_MUX_SELECT_PINS)
+#error "ADC_MUX_SELECT_PORTS and ADC_MUX_SELECT_PINS are not defined"
 #endif
 
 #if !defined(ADC_SAMPLE_DELAY)
 // Delay in microseconds to allow the multiplexer outputs to settle
 #define ADC_SAMPLE_DELAY 20
 #endif
-
-_Static_assert((F_CPU / 1000000) * ADC_SAMPLE_DELAY < 65536,
-               "ADC_SAMPLE_DELAY exceeds maximum timer period");
 #endif
 
-#if !defined(ADC_NUM_RAW_INPUTS)
-// Number of ADC inputs that are connected directly to the keys
-#define ADC_NUM_RAW_INPUTS 0
+#if !defined(ADC_NUM_POWER_GROUPS)
+// Number of power groups. The sensors in each power group are powered by the
+// same GPIO pin. If zero, the sensors are always powered.
+#define ADC_NUM_POWER_GROUPS 0
 #endif
 
-#if ADC_NUM_RAW_INPUTS > 0
-#if !defined(ADC_RAW_INPUT_CHANNELS)
-#error "ADC_RAW_INPUT_CHANNELS is not defined"
+#if ADC_NUM_POWER_GROUPS > 0
+#if !defined(ADC_POWER_PORTS) || !defined(ADC_POWER_PINS) ||                   \
+    !defined(ADC_POWER_ACTIVE_HIGH)
+#error "ADC_POWER_PORTS, ADC_POWER_PINS, and ADC_POWER_ACTIVE_HIGH are required"
 #endif
 
-#if !defined(ADC_RAW_INPUT_VECTOR)
-#error "ADC_RAW_INPUT_VECTOR is not defined"
+#if !defined(ADC_POWER_SETTLE_TIME) || !defined(ADC_POWER_STAGGER_TIME)
+#error "ADC_POWER_SETTLE_TIME and ADC_POWER_STAGGER_TIME are not defined"
 #endif
 #endif
 
-#if !(0 < (ADC_NUM_MUX_INPUTS + ADC_NUM_RAW_INPUTS) &&                         \
-      (ADC_NUM_MUX_INPUTS + ADC_NUM_RAW_INPUTS) <= ADC_NUM_CHANNELS)
-#error "Invalid number of ADC inputs"
+// The ADC inputs in each scan group are read together. If there is more than
+// one scan group, each scan group corresponds to a power group, and only the
+// power group being read is powered. Otherwise, all the power groups are
+// powered.
+#if !defined(ADC_NUM_SCAN_GROUPS) || !defined(ADC_NUM_SCAN_INPUTS) ||          \
+    !defined(ADC_SCAN_CHANNELS) || !defined(ADC_SCAN_MATRIX)
+#error "ADC scan groups are not defined"
 #endif
+
+_Static_assert(0 < ADC_NUM_SCAN_INPUTS &&
+                   ADC_NUM_SCAN_INPUTS <= ADC_NUM_CHANNELS,
+               "Invalid number of ADC inputs");
+
+_Static_assert(ADC_NUM_SCAN_GROUPS == 1 ||
+                   ADC_NUM_SCAN_GROUPS == ADC_NUM_POWER_GROUPS,
+               "Invalid number of ADC scan groups");
 
 //--------------------------------------------------------------------+
 // Analog API
@@ -113,3 +115,33 @@ void analog_task(void);
  * @return Raw ADC value
  */
 uint16_t analog_read(uint8_t key);
+
+#if ADC_NUM_POWER_GROUPS > 0
+/**
+ * @brief Power on or off all the sensors
+ *
+ * This function does not wait for the sensors to settle after powering them on.
+ * `analog_read()` returns the last ADC value while the sensors are powered off.
+ *
+ * @param on Whether to power on the sensors
+ *
+ * @return None
+ */
+void analog_power_set(bool on);
+
+/**
+ * @brief Check whether the sensors are powered
+ *
+ * @return true if the sensors are powered, false otherwise
+ */
+bool analog_power_get(void);
+
+/**
+ * @brief Get the number of completed scans
+ *
+ * A scan is completed when the ADC values of all the keys have been updated.
+ *
+ * @return Number of completed scans
+ */
+uint32_t analog_scan_count(void);
+#endif

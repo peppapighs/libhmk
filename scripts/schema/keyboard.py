@@ -66,16 +66,56 @@ class KeyboardAnalogMux(BaseModel):
     matrix: list[list[NonNegativeInt]]
 
 
+class KeyboardAnalogPowerMode(str, Enum):
+    # Keep all the groups powered
+    ALWAYS_ON = "always_on"
+    # Only power the group being read
+    CYCLE = "cycle"
+
+
+class KeyboardAnalogPowerSuspend(str, Enum):
+    # Keep scanning even while the host is suspended
+    ON = "on"
+    # Power off the sensors while the host is suspended. The keyboard cannot wake up the host.
+    OFF = "off"
+    # Same as `off`, but power on the sensors every `poll_interval` to scan the keys once. A key press can wake up the host.
+    POLL = "poll"
+
+
+class KeyboardAnalogPowerGroup(BaseModel):
+    # GPIO pin name for powering the sensors in this group
+    pin: str = Field(pattern=r"^[A-Z][0-9]{1,2}$")
+    # Array of ADC input channels in this group, from `raw.input` and `mux.input`. If there is only one group, it can be omitted to include all of them.
+    input: list[NonNegativeInt | str] | None = None
+
+
+# Sensor power configuration
+class KeyboardAnalogPower(BaseModel):
+    mode: KeyboardAnalogPowerMode = KeyboardAnalogPowerMode.CYCLE
+    # Set to true if high means the sensors are powered
+    active_high: bool = False
+    # Delay in microseconds to allow the sensors to settle after powering them on
+    settle_time: int = Field(ge=1, le=10000)
+    # Delay in microseconds between powering on each group in `always_on` mode
+    stagger_time: int = Field(ge=0, le=10000, default=20)
+    suspend: KeyboardAnalogPowerSuspend = KeyboardAnalogPowerSuspend.POLL
+    # Interval in milliseconds between scans while the host is suspended. Not related to the USB polling rate.
+    poll_interval: int = Field(ge=1, le=60000, default=50)
+    groups: list[KeyboardAnalogPowerGroup] = Field(min_length=1)
+
+
 # Analog Configuration
 class KeyboardAnalog(BaseModel):
     # ADC resolution for this keyboard. A higher value means higher accuracy but slower matrix scans. Default to the maximum resolution supported by the MCU if not provided.
     adc_resolution: PositiveInt | None = None
     # Set to true if the ADC value is inversely proportional to the travel distance of the keys
     invert_adc: bool = False
-    # Delay in microseconds between ADC scans
-    delay: int | None = None
+    # Delay in microseconds to allow the multiplexer outputs to settle
+    delay: NonNegativeInt | None = None
     raw: KeyboardAnalogRaw | None = None
     mux: KeyboardAnalogMux | None = None
+    # `None` if the sensors are always powered
+    power: KeyboardAnalogPower | None = None
 
 
 # Calibration Configuration

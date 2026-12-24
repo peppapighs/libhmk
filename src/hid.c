@@ -16,6 +16,7 @@
 #include "hid.h"
 
 #include "commands.h"
+#include "hardware/hardware.h"
 #include "keycodes.h"
 #include "matrix.h"
 #include "tusb.h"
@@ -30,6 +31,9 @@ static uint16_t consumer_report;
 static hid_mouse_report_t mouse_report;
 
 #if !defined(HID_DISABLED)
+// Set to true if the reports could not be sent because the host was suspended
+static bool reports_pending = false;
+
 /**
  * @brief Send the keyboard report
  *
@@ -98,7 +102,40 @@ static void hid_send_hid_report(uint8_t starting_report_id) {
   }
 }
 
+#if !defined(HID_DISABLED)
+static bool hid_wait_ready(uint8_t instance) {
+  while (!tud_hid_n_ready(instance)) {
+    if (tud_suspended())
+      // The interface will not be ready until the host resumes.
+      return false;
+    tud_task();
+  }
+
+  return true;
+}
+
+static bool hid_try_send_reports(void) {
+  if (!hid_wait_ready(USB_ITF_KEYBOARD))
+    return false;
+  hid_send_keyboard_report();
+
+  if (!hid_wait_ready(USB_ITF_HID))
+    return false;
+  // Start from the first report ID
+  hid_send_hid_report(REPORT_ID_SYSTEM_CONTROL);
+
+  return true;
+}
+#endif
+
 void hid_init(void) {}
+
+void hid_task(void) {
+#if !defined(HID_DISABLED)
+  if (reports_pending && !tud_suspended())
+    reports_pending = !hid_try_send_reports();
+#endif
+}
 
 void hid_keycode_add(uint8_t keycode) {
   const uint16_t hid_code = keycode_to_hid[keycode];
@@ -199,22 +236,14 @@ void hid_keycode_remove(uint8_t keycode) {
 
 void hid_send_reports(void) {
 #if !defined(HID_DISABLED)
-  if (tud_suspended())
-    // Wake up the host if it's suspended
-    tud_remote_wakeup();
+  if (tud_suspended() && tud_remote_wakeup()) {
+    // Give the host some time to resume, so that a quick key tap is not lost
+    const uint32_t wakeup_start = timer_read();
+    while (tud_suspended() && timer_elapsed(wakeup_start) < HID_WAKEUP_TIMEOUT)
+      tud_task();
+  }
 
-  while (!tud_hid_n_ready(USB_ITF_KEYBOARD))
-    // Wait for the keyboard interface to be ready
-    tud_task();
-
-  hid_send_keyboard_report();
-
-  while (!tud_hid_n_ready(USB_ITF_HID))
-    // Wait for the HID interface to be ready
-    tud_task();
-
-  // Start from the first report ID
-  hid_send_hid_report(REPORT_ID_SYSTEM_CONTROL);
+  reports_pending = !hid_try_send_reports();
 #endif
 }
 

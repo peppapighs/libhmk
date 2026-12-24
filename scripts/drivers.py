@@ -107,6 +107,8 @@ class ADC:
     input_pins: list[str]
     # Convert a list of ADC input pin names to a tuple of (GPIO port names, GPIO pin numbers)
     to_gpio_array: Callable[[list[str]], tuple[list[str], list[str]]]
+    # Whether the analog driver supports sensor power groups
+    supports_power_groups: bool = False
 
     # Convert a list of ADC input channels or GPIO pin names to a list of ADC input channels
     def to_adc_inputs(self, channels_or_pins: list[str | int]):
@@ -243,6 +245,7 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
                     [f"GPIO{pin[0]}" for pin in pins],
                     [f"GPIO_PINS_{pin[1:]}" for pin in pins],
                 ),
+                supports_power_groups=True,
             ),
         ),
     )

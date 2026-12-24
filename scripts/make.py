@@ -13,7 +13,7 @@
 
 import utils
 from drivers import *
-from schema.keyboard import KeyboardUSBPort
+from schema.keyboard import KeyboardAnalogPowerSuspend, KeyboardUSBPort
 
 Import("env")
 
@@ -74,6 +74,11 @@ build_flags.define("USB_PRODUCT_ID", kb_json.usb.pid)
 
 # Analog Configuration
 build_flags.define("ADC_NUM_CHANNELS", len(driver.metadata.adc.input_pins))
+channel_ports, channel_pins = driver.metadata.adc.to_gpio_array(
+    driver.metadata.adc.input_pins
+)
+build_flags.define("ADC_CHANNEL_PORTS", utils.to_c_array(channel_ports))
+build_flags.define("ADC_CHANNEL_PINS", utils.to_c_array(channel_pins))
 build_flags.define("ADC_RESOLUTION", utils.get_adc_resolution(kb_json, driver))
 
 if kb_json.analog.invert_adc:
@@ -82,35 +87,38 @@ if kb_json.analog.invert_adc:
 if kb_json.analog.delay is not None:
     build_flags.define("ADC_SAMPLE_DELAY", kb_json.analog.delay)
 
-# Raw ADC Input Configuration
-if kb_json.analog.raw is not None:
-    raw = kb_json.analog.raw
-
-    build_flags.define("ADC_NUM_RAW_INPUTS", len(raw.input))
-    build_flags.define(
-        "ADC_RAW_INPUT_CHANNELS",
-        utils.to_c_array(driver.metadata.adc.to_adc_inputs(raw.input)),
-    )
-    build_flags.define("ADC_RAW_INPUT_VECTOR", utils.to_c_array(raw.vector))
-
-# Analog Multiplexer ADC Input Configuration
+# Analog Multiplexer Configuration
 if kb_json.analog.mux is not None:
     mux = kb_json.analog.mux
 
-    build_flags.define("ADC_NUM_MUX_INPUTS", len(mux.input))
-    build_flags.define(
-        "ADC_MUX_INPUT_CHANNELS",
-        utils.to_c_array(driver.metadata.adc.to_adc_inputs(mux.input)),
-    )
     build_flags.define("ADC_NUM_MUX_SELECT_PINS", len(mux.select))
-
     ports, pin_nums = driver.metadata.adc.to_gpio_array(mux.select)
     build_flags.define("ADC_MUX_SELECT_PORTS", utils.to_c_array(ports))
     build_flags.define("ADC_MUX_SELECT_PINS", utils.to_c_array(pin_nums))
 
-    build_flags.define(
-        "ADC_MUX_INPUT_MATRIX", utils.to_c_array(list(map(list, zip(*mux.matrix))))
-    )
+# Sensor Power Configuration
+if kb_json.analog.power is not None:
+    power = kb_json.analog.power
+
+    build_flags.define("ADC_NUM_POWER_GROUPS", len(power.groups))
+    ports, pin_nums = driver.metadata.adc.to_gpio_array([x.pin for x in power.groups])
+    build_flags.define("ADC_POWER_PORTS", utils.to_c_array(ports))
+    build_flags.define("ADC_POWER_PINS", utils.to_c_array(pin_nums))
+    build_flags.define("ADC_POWER_ACTIVE_HIGH", int(power.active_high))
+    build_flags.define("ADC_POWER_SETTLE_TIME", power.settle_time)
+    build_flags.define("ADC_POWER_STAGGER_TIME", power.stagger_time)
+
+    if power.suspend != KeyboardAnalogPowerSuspend.ON:
+        build_flags.define("SENSOR_POWER_SUSPEND")
+    if power.suspend == KeyboardAnalogPowerSuspend.POLL:
+        build_flags.define("SENSOR_POWER_POLL_INTERVAL", power.poll_interval)
+
+# Scan Group Configuration
+scan_channels, scan_matrix = utils.get_scan_groups(kb_json.analog, driver)
+build_flags.define("ADC_NUM_SCAN_GROUPS", len(scan_channels))
+build_flags.define("ADC_NUM_SCAN_INPUTS", len(scan_channels[0]))
+build_flags.define("ADC_SCAN_CHANNELS", utils.to_c_array(scan_channels))
+build_flags.define("ADC_SCAN_MATRIX", utils.to_c_array(scan_matrix))
 
 # Calibration Configuration
 build_flags.define(
