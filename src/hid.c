@@ -164,6 +164,8 @@ void hid_keycode_remove(uint8_t keycode) {
         memmove(kb_report.keycodes + i, kb_report.keycodes + i + 1,
                 sizeof(uint8_t) * (num_6kro_keys - i - 1));
         num_6kro_keys--;
+        // Clear the unused slot so that the key is released in the 6KRO report
+        kb_report.keycodes[num_6kro_keys] = 0;
         break;
       }
     }
