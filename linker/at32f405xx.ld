@@ -1,10 +1,9 @@
 /*
 *****************************************************************************
 **
-**  File        : AT32F405xC_FLASH.ld
+**  File        : at32f405xx.ld
 **
-**  Abstract    : Linker script for AT32F405xC Device with
-**                256KByte FLASH, 102KByte RAM
+**  Abstract    : Linker script for AT32F405 devices
 **
 **                Set heap size, stack size and stack location according
 **                to application requirements.
@@ -36,7 +35,7 @@ MEMORY
 {
 FLASH (rx)      : ORIGIN = BASE_ADDR, LENGTH = WL_BASE_ADDRESS
 FLASH_WL (r)    : ORIGIN = BASE_ADDR + WL_BASE_ADDRESS, LENGTH = FLASH_SIZE - WL_BASE_ADDRESS
-RAM (xrw)       : ORIGIN = 0x20000000, LENGTH = 102K - 4 /* Reserve 4 bytes for bootloader */
+RAM (xrw)       : ORIGIN = 0x20000000, LENGTH = RAM_SIZE - 4 /* Reserve 4 bytes for bootloader */
 }
 
 /* Define output sections */
@@ -108,7 +107,7 @@ SECTIONS
   _sidata = LOADADDR(.data);
 
   /* Initialized data sections goes into RAM, load LMA copy after code */
-  .data : 
+  .data :
   {
     . = ALIGN(4);
     _sdata = .;        /* create a global symbol at data start */

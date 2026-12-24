@@ -44,7 +44,7 @@ class KeyboardKeyboard(BaseModel):
 class KeyboardHardware(BaseModel):
     # High-speed external oscillator value in Hz
     hse_value: PositiveInt
-    # Keyboard driver name
+    # Keyboard driver name. See `get_driver` in `scripts/utils.py` for the supported drivers.
     driver: str
 
 

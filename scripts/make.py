@@ -22,16 +22,15 @@ keyboard = env["PIOENV"]
 # Load JSON files and driver. We assume that they have been validated in `get_deps.py`.
 kb_json = utils.get_kb_json(keyboard)
 driver = utils.get_driver(keyboard)
-driver_name = kb_json.hardware.driver
 
 # Add source filter for driver source files
-env.Append(SRC_FILTER=["-<hardware/>", f"+<hardware/{driver_name}/>"])
+env.Append(SRC_FILTER=["-<hardware/>", f"+<hardware/{driver.family}/>"])
 
 # Build Flags
 build_flags = utils.CompilerFlags()
 
 # Include headers. We prioritize including driver and keyboard headers.
-build_flags.include(f"hardware/{driver_name}")
+build_flags.include(f"hardware/{driver.family}")
 build_flags.include(f"keyboards/{keyboard}")
 build_flags.include("include")
 
@@ -52,6 +51,9 @@ match driver.metadata.flash.sector_sizes:
         build_flags.define("FLASH_SECTOR_SIZES", utils.to_c_array(sizes))
     case UniformSectors(size, _):
         build_flags.define("FLASH_SECTOR_SIZE", size)
+
+# RAM Configuration
+build_flags.linker_defsym("RAM_SIZE", driver.metadata.ram_size)
 
 # TinyUSB Configuration
 build_flags.define("CFG_TUSB_MCU", f"OPT_MCU_{driver.tinyusb.mcu.upper()}")

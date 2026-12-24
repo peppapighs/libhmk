@@ -49,7 +49,7 @@ MEMORY
 {
   FLASH    (rx)   : ORIGIN = BASE_ADDR, LENGTH = WL_BASE_ADDRESS
   FLASH_WL (r)    : ORIGIN = BASE_ADDR + WL_BASE_ADDRESS, LENGTH = FLASH_SIZE - WL_BASE_ADDRESS
-  RAM    (xrw)    : ORIGIN = 0x20000000, LENGTH = 128K - 4 /* Reserve 4 bytes for bootloader */
+  RAM    (xrw)    : ORIGIN = 0x20000000, LENGTH = RAM_SIZE - 4 /* Reserve 4 bytes for bootloader */
 }
 
 /* Sections */

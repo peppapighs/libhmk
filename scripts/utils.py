@@ -58,8 +58,11 @@ def get_driver(keyboard: str):
     match driver:
         case "stm32f446xx":
             return STM32F446XX
-        case "at32f405xx":
-            return AT32F405XX
+        case "at32f405xb":
+            return AT32F405XB
+        case "at32f405xc" | "at32f405xx":
+            # `at32f405xx` is kept for backward compatibility.
+            return AT32F405XC
         case _:
             raise ValueError(f"Unsupported driver: {driver}")
 

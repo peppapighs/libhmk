@@ -125,17 +125,20 @@ class ADC:
 class Metadata:
     bootloader: Bootloader
     flash: Flash
+    ram_size: int
     adc: ADC
 
 
 @dataclass
 class Driver:
+    family: str
     platformio: PlatformIO
     tinyusb: TinyUSB
     metadata: Metadata
 
 
 STM32F446XX = Driver(
+    family="stm32f446xx",
     platformio=PlatformIO(
         board="genericSTM32F446RE",
         ldscript="stm32f446retx.ld",
@@ -163,6 +166,7 @@ STM32F446XX = Driver(
             ),
             empty_value=0xFFFFFFFF,
         ),
+        ram_size=128 * 1024,
         adc=ADC(
             max_resolution=12,
             input_pins=[
@@ -191,50 +195,67 @@ STM32F446XX = Driver(
     ),
 )
 
-AT32F405XX = Driver(
-    platformio=PlatformIO(
-        board="genericAT32F405RCT7",
-        ldscript="at32f405xc.ld",
-        framework="at32firmlib",
-        platform="https://github.com/ArteryTek/platform-arterytekat32.git",
-    ),
-    tinyusb=TinyUSB(mcu="at32f402_405"),
-    metadata=Metadata(
-        bootloader=Bootloader(
-            address=0x1FFFA400,
-            magic=0xDEADBEEF,
+
+def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
+    return Driver(
+        family="at32f405xx",
+        platformio=PlatformIO(
+            board=board,
+            ldscript="at32f405xx.ld",
+            framework="at32firmlib",
+            platform="https://github.com/ArteryTek/platform-arterytekat32.git",
         ),
-        flash=Flash(
-            sector_sizes=UniformSectors(
-                size=2048,
-                num_sectors=128,
+        tinyusb=TinyUSB(mcu="at32f402_405"),
+        metadata=Metadata(
+            bootloader=Bootloader(
+                address=0x1FFFA400,
+                magic=0xDEADBEEF,
             ),
-            empty_value=0xFFFFFFFF,
-        ),
-        adc=ADC(
-            max_resolution=12,
-            input_pins=[
-                "A0",
-                "A1",
-                "A2",
-                "A3",
-                "A4",
-                "A5",
-                "A6",
-                "A7",
-                "B0",
-                "B1",
-                "C0",
-                "C1",
-                "C2",
-                "C3",
-                "C4",
-                "C5",
-            ],
-            to_gpio_array=lambda pins: (
-                [f"GPIO{pin[0]}" for pin in pins],
-                [f"GPIO_PINS_{pin[1:]}" for pin in pins],
+            flash=Flash(
+                sector_sizes=UniformSectors(
+                    size=sector_size,
+                    num_sectors=128,
+                ),
+                empty_value=0xFFFFFFFF,
+            ),
+            ram_size=ram_size,
+            adc=ADC(
+                max_resolution=12,
+                input_pins=[
+                    "A0",
+                    "A1",
+                    "A2",
+                    "A3",
+                    "A4",
+                    "A5",
+                    "A6",
+                    "A7",
+                    "B0",
+                    "B1",
+                    "C0",
+                    "C1",
+                    "C2",
+                    "C3",
+                    "C4",
+                    "C5",
+                ],
+                to_gpio_array=lambda pins: (
+                    [f"GPIO{pin[0]}" for pin in pins],
+                    [f"GPIO_PINS_{pin[1:]}" for pin in pins],
+                ),
             ),
         ),
-    ),
+    )
+
+
+AT32F405XB = at32f405xx_driver(
+    board="genericAT32F405RBT7",
+    sector_size=1024,
+    ram_size=64 * 1024,
+)
+
+AT32F405XC = at32f405xx_driver(
+    board="genericAT32F405RCT7",
+    sector_size=2048,
+    ram_size=102 * 1024,
 )
