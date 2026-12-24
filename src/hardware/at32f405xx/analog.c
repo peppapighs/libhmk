@@ -183,7 +183,7 @@ void analog_init(void) {
   // Enable ADC DMA mode
   adc_dma_mode_enable(ADC1, TRUE);
 
-#if ADC_NUM_MUX_INPUTS > 0
+#if ADC_NUM_MUX_INPUTS > 0 && ADC_SAMPLE_DELAY > 0
   // Initialize the timer peripheral
   tmr_base_init(TMR6, (F_CPU / 1000000) * ADC_SAMPLE_DELAY - 1, 0);
   tmr_cnt_dir_set(TMR6, TMR_COUNT_UP);
@@ -262,12 +262,15 @@ void DMA1_Channel1_IRQHandler(void) {
     for (uint32_t i = 0; i < ADC_NUM_MUX_SELECT_PINS; i++)
       gpio_bits_write(mux_select_ports[i], mux_select_pins[i],
                       (confirm_state)((current_mux_channel >> i) & 1));
-
-    // Delay to allow the multiplexer outputs to settle
-    tmr_counter_enable(TMR6, TRUE);
 #else
     // We initialize all the ADC values when we have read all the raw input.
     adc_initialized = true;
+#endif
+
+#if ADC_NUM_MUX_INPUTS > 0 && ADC_SAMPLE_DELAY > 0
+    // Delay to allow the multiplexer outputs to settle
+    tmr_counter_enable(TMR6, TRUE);
+#else
     // Immediately start the next conversion
     adc_ordinary_software_trigger_enable(ADC1, TRUE);
 #endif

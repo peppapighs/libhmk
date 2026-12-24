@@ -189,7 +189,7 @@ void analog_init(void) {
 
   __HAL_LINKDMA(&adc_handle, DMA_Handle, dma_handle);
 
-#if ADC_NUM_MUX_INPUTS > 0
+#if ADC_NUM_MUX_INPUTS > 0 && ADC_SAMPLE_DELAY > 0
   // Initialize the timer peripheral
   tim_handle.Instance = TIM10;
   tim_handle.Init.Prescaler = 0;
@@ -266,12 +266,15 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
     for (uint32_t i = 0; i < ADC_NUM_MUX_SELECT_PINS; i++)
       HAL_GPIO_WritePin(mux_select_ports[i], mux_select_pins[i],
                         (current_mux_channel >> i) & 1);
-
-    // Delay to allow the multiplexer outputs to settle
-    HAL_TIM_Base_Start_IT(&tim_handle);
 #else
     // We initialize all the ADC values when we have read all the raw input.
     adc_initialized = true;
+#endif
+
+#if ADC_NUM_MUX_INPUTS > 0 && ADC_SAMPLE_DELAY > 0
+    // Delay to allow the multiplexer outputs to settle
+    HAL_TIM_Base_Start_IT(&tim_handle);
+#else
     // Immediately start the next conversion
     HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer,
                       ADC_NUM_MUX_INPUTS + ADC_NUM_RAW_INPUTS);
