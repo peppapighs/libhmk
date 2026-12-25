@@ -28,26 +28,54 @@ typedef enum {
 
 // Reserve 4 bytes of CRC32 checksum for the consolidated data
 #define WL_CRC_ADDR WL_VIRTUAL_SIZE
+#if defined(WL_DUAL_BANK)
+// Reserve 4 bytes for the generation of the bank
+#define WL_GENERATION_ADDR (WL_CRC_ADDR + 4)
+// The write log starts after the generation.
+#define WL_LOG_START_ADDR (WL_GENERATION_ADDR + 4)
+#else
 // The write log starts after the CRC32 checksum.
 #define WL_LOG_START_ADDR (WL_CRC_ADDR + 4)
+#endif
+
+_Static_assert(WL_LOG_START_ADDR + WL_LOG_ENTRY_SIZE <= WL_BACKING_STORE_SIZE,
+               "WL_WRITE_LOG_SIZE must fit at least one entry.");
 
 uint8_t wl_cache[WL_VIRTUAL_SIZE];
 
-static uint32_t starting_sector;
+// Current bank. Always zero if `WL_DUAL_BANK` is not defined.
+static uint32_t current_bank;
+// Generation of the current bank. The latest bank has the higher generation.
+// Always zero if `WL_DUAL_BANK` is not defined.
+static uint32_t current_generation;
 static uint32_t base_address;
 static uint32_t write_address;
+// Number of sectors erased for the next consolidation
+static uint32_t num_erased_sectors;
+// Set to false if we can only update the cache
+static bool backing_store_available;
+
+static void wear_leveling_set_bank(uint32_t bank) {
+  current_bank = bank;
+  base_address = WL_BASE_ADDRESS + bank * WL_BANK_SIZE;
+}
 
 /**
- * @brief Erase the flash memory used by the wear leveling module
+ * @brief Erase the next sector for the next consolidation
  *
  * @return true if the erase was successful, false otherwise
  */
-__attribute__((always_inline)) static inline bool
-wear_leveling_flash_erase(void) {
-  for (uint32_t i = starting_sector; i < FLASH_NUM_SECTORS; i++) {
-    if (!flash_erase(i))
-      return false;
-  }
+static bool wear_leveling_flash_erase_next(void) {
+#if defined(WL_DUAL_BANK)
+  const uint32_t bank = current_bank ^ 1;
+#else
+  const uint32_t bank = current_bank;
+#endif
+
+  if (!flash_erase(WL_BASE_SECTOR + bank * WL_BANK_NUM_SECTORS +
+                   num_erased_sectors))
+    return false;
+  num_erased_sectors++;
 
   return true;
 }
@@ -67,7 +95,7 @@ static void wear_leveling_clear_cache(void) {
   uint32_t *wl_cache32 = (uint32_t *)wl_cache;
   for (uint32_t i = 0; i < WL_VIRTUAL_SIZE / 4; i++)
     wl_cache32[i] = FLASH_EMPTY_VAL;
-  // Skip the 4 bytes reserved for the CRC32 checksum of the consolidated data.
+  // Move to the start of the write log
   write_address = WL_LOG_START_ADDR;
 }
 
@@ -78,7 +106,7 @@ static void wear_leveling_clear_cache(void) {
  *
  * @return Wear leveling status
  */
-static wear_leveling_status_t wear_leveling_read_consolidated(void) {
+static wear_leveling_status_t wear_leveling_read_bank(void) {
   wear_leveling_status_t status = WL_STATUS_OK;
 
   // Read the consolidated data from flash
@@ -87,7 +115,8 @@ static wear_leveling_status_t wear_leveling_read_consolidated(void) {
 
   if (status != WL_STATUS_FAILED) {
     // Check the CRC32 checksum
-    const uint32_t expected = crc32_compute(wl_cache, WL_VIRTUAL_SIZE, 0);
+    const uint32_t expected =
+        crc32_compute(wl_cache, WL_VIRTUAL_SIZE, current_generation);
     uint32_t actual;
 
     if (!wear_leveling_flash_read(WL_CRC_ADDR, &actual, 1) ||
@@ -103,10 +132,41 @@ static wear_leveling_status_t wear_leveling_read_consolidated(void) {
 }
 
 /**
+ * @brief Update the cache with the latest consolidated data that is valid
+ *
+ * @return Wear leveling status
+ */
+static wear_leveling_status_t wear_leveling_read_consolidated(void) {
+#if defined(WL_DUAL_BANK)
+  uint32_t generations[2];
+
+  for (uint32_t i = 0; i < M_ARRAY_SIZE(generations); i++) {
+    wear_leveling_set_bank(i);
+    if (!wear_leveling_flash_read(WL_GENERATION_ADDR, &generations[i], 1))
+      return WL_STATUS_FAILED;
+  }
+
+  // Try the latest bank first. The current bank is the second one here.
+  if (generations[0] > generations[1])
+    wear_leveling_set_bank(0);
+  current_generation = generations[current_bank];
+  if (wear_leveling_read_bank() != WL_STATUS_FAILED)
+    return WL_STATUS_OK;
+
+  wear_leveling_set_bank(current_bank ^ 1);
+  current_generation = generations[current_bank];
+#else
+  wear_leveling_set_bank(0);
+#endif
+
+  return wear_leveling_read_bank();
+}
+
+/**
  * @brief Consolidate the cache with the flash memory
  *
- * This function writes the cache to flash and updates the CRC32 checksum.
- * The flash memory must be erased before calling this function.
+ * This function writes the cache to flash and updates the CRC32 checksum. The
+ * current bank must be erased before calling this function.
  *
  * @return Wear leveling status
  */
@@ -117,9 +177,15 @@ static wear_leveling_status_t wear_leveling_write_consolidated(void) {
   if (!wear_leveling_flash_write(0, wl_cache, WL_VIRTUAL_SIZE / 4))
     status = WL_STATUS_FAILED;
 
+#if defined(WL_DUAL_BANK)
+  if (!wear_leveling_flash_write(WL_GENERATION_ADDR, &current_generation, 1))
+    status = WL_STATUS_FAILED;
+#endif
+
   if (status != WL_STATUS_FAILED) {
-    // Write the CRC32 checksum
-    const uint32_t checksum = crc32_compute(wl_cache, WL_VIRTUAL_SIZE, 0);
+    // Write the CRC32 checksum. The bank becomes valid after this.
+    const uint32_t checksum =
+        crc32_compute(wl_cache, WL_VIRTUAL_SIZE, current_generation);
 
     if (!wear_leveling_flash_write(WL_CRC_ADDR, &checksum, 1))
       status = WL_STATUS_FAILED;
@@ -129,11 +195,24 @@ static wear_leveling_status_t wear_leveling_write_consolidated(void) {
 }
 
 static wear_leveling_status_t wear_leveling_consolidate_force(void) {
-  if (!wear_leveling_flash_erase())
-    return WL_STATUS_FAILED;
+  wear_leveling_status_t status = WL_STATUS_FAILED;
 
-  const wear_leveling_status_t status = wear_leveling_write_consolidated();
+  // Erase the remaining sectors
+  while (num_erased_sectors < WL_BANK_NUM_SECTORS) {
+    if (!wear_leveling_flash_erase_next())
+      break;
+  }
+
+  if (num_erased_sectors == WL_BANK_NUM_SECTORS) {
+#if defined(WL_DUAL_BANK)
+    wear_leveling_set_bank(current_bank ^ 1);
+    current_generation++;
+#endif
+    status = wear_leveling_write_consolidated();
+  }
   write_address = WL_LOG_START_ADDR;
+  num_erased_sectors = 0;
+  backing_store_available = status != WL_STATUS_FAILED;
 
   return status;
 }
@@ -180,7 +259,7 @@ static wear_leveling_status_t wear_leveling_replay_log(void) {
       break;
     }
 
-    if (entry.fields.len > 2) {
+    if (entry.fields.len > WL_FIRST_WORD_BYTES) {
       // More data in the second word
       if (!wear_leveling_flash_read(addr, &entry.raw[1], 1)) {
         status = WL_STATUS_FAILED;
@@ -204,15 +283,6 @@ static wear_leveling_status_t wear_leveling_replay_log(void) {
   return status;
 }
 
-static wear_leveling_status_t wear_leveling_append(uint32_t value) {
-  // Append the value to the write log
-  if (!wear_leveling_flash_write(write_address, &value, 1))
-    return WL_STATUS_FAILED;
-  write_address += 4;
-
-  return wear_leveling_consolidate_if_needed();
-}
-
 static wear_leveling_status_t
 wear_leveling_write_raw(uint32_t addr, const void *buf, uint32_t len) {
   const uint8_t *buf8 = buf;
@@ -225,19 +295,18 @@ wear_leveling_write_raw(uint32_t addr, const void *buf, uint32_t len) {
     entry.fields.len = write_len;
     memcpy(entry.fields.data, buf8, write_len);
 
-    wear_leveling_status_t status = wear_leveling_append(entry.raw[0]);
-    if (status != WL_STATUS_OK)
-      // If we consolidate the cache, the changes have been applied to the
-      // consolidated data so no need to continue the write operation.
-      return status;
+    const uint32_t num_words = write_len > WL_FIRST_WORD_BYTES ? 2 : 1;
 
-    if (write_len > 2) {
-      // More data in the second word
-      status = wear_leveling_append(entry.raw[1]);
-      if (status != WL_STATUS_OK)
-        // Same as above
-        return status;
-    }
+    if (write_address + num_words * 4 > WL_BACKING_STORE_SIZE)
+      // The entry must not be split at the end of the write log. If we
+      // consolidate the cache, the changes have been applied to the
+      // consolidated data so no need to continue the write operation.
+      return wear_leveling_consolidate_force();
+
+    // Append the entry to the write log
+    if (!wear_leveling_flash_write(write_address, entry.raw, num_words))
+      return WL_STATUS_FAILED;
+    write_address += num_words * 4;
 
     addr += write_len;
     buf8 += write_len;
@@ -248,28 +317,28 @@ wear_leveling_write_raw(uint32_t addr, const void *buf, uint32_t len) {
 }
 
 void wear_leveling_init(void) {
-  // Find the first sector from the end of the flash that is large enough to
-  // hold the backing store
-  uint32_t reserved_size = 0;
-  for (uint32_t i = FLASH_NUM_SECTORS; i-- > 0;) {
-    reserved_size += flash_sector_size(i);
-    if (reserved_size >= WL_BACKING_STORE_SIZE) {
-      starting_sector = i;
-      break;
-    }
-  }
-  base_address = FLASH_SIZE - reserved_size;
   wear_leveling_clear_cache();
 
-  wear_leveling_status_t status = wear_leveling_read_consolidated();
-  if (status != WL_STATUS_FAILED)
-    status = wear_leveling_replay_log();
-  else
+  // If any of the operations below fails, the keyboard still works, but the
+  // changes are lost after a reboot.
+  if (wear_leveling_read_consolidated() != WL_STATUS_FAILED) {
+    backing_store_available = true;
+    wear_leveling_replay_log();
+  } else {
     // If the consolidated data is corrupted, we clear the virtual storage
-    status = wear_leveling_erase();
+    wear_leveling_erase();
+  }
+}
 
-  if (status == WL_STATUS_FAILED)
-    board_error_handler();
+void wear_leveling_task(void) {
+#if defined(WL_DUAL_BANK)
+  // We only erase the other bank when half of the write log is used, so that we
+  // can still use it if the current bank is corrupted.
+  if (backing_store_available &&
+      write_address >= WL_LOG_START_ADDR + WL_WRITE_LOG_SIZE / 2 &&
+      num_erased_sectors < WL_BANK_NUM_SECTORS && !flash_busy())
+    wear_leveling_flash_erase_next();
+#endif
 }
 
 bool wear_leveling_erase(void) {
@@ -309,6 +378,9 @@ bool wear_leveling_write(uint32_t addr, const void *buf, uint32_t len) {
   // Update the cache first so if the cache is consolidated, we don't need to
   // continue the write operation
   memcpy(wl_cache + addr, buf8, len);
+
+  if (!backing_store_available)
+    return false;
 
   wear_leveling_status_t status = wear_leveling_write_raw(addr, buf8, len);
   if (status == WL_STATUS_OK)

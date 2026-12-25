@@ -26,6 +26,10 @@ driver = utils.get_driver(keyboard)
 # Add source filter for driver source files
 env.Append(SRC_FILTER=["-<hardware/>", f"+<hardware/{driver.family}/>"])
 
+# Exclude the flash driver that is not used
+storage = utils.get_storage(kb_json, driver)
+env.Append(SRC_FILTER=[f"-<{source}>" for source in storage.unused_sources])
+
 # Build Flags
 build_flags = utils.CompilerFlags()
 
@@ -39,18 +43,40 @@ build_flags.define("BOOTLOADER_ADDR", driver.metadata.bootloader.address)
 build_flags.define("BOOTLOADER_MAGIC", driver.metadata.bootloader.magic)
 
 # Flash Configuration
-flash_size = driver.metadata.flash.get_flash_size()
-flash_num_sectors = driver.metadata.flash.get_num_sectors()
-build_flags.define("FLASH_SIZE", flash_size)
-build_flags.linker_defsym("FLASH_SIZE", flash_size)
-build_flags.define("FLASH_NUM_SECTORS", flash_num_sectors)
-build_flags.define("FLASH_EMPTY_VAL", driver.metadata.flash.empty_value)
+build_flags.linker_defsym("FLASH_SIZE", driver.metadata.flash.get_flash_size())
+build_flags.linker_defsym("WL_BASE_ADDRESS", storage.firmware_size)
 
-match driver.metadata.flash.sector_sizes:
-    case NonUniformSectors(sizes):
-        build_flags.define("FLASH_SECTOR_SIZES", utils.to_c_array(sizes))
+# Storage Configuration
+build_flags.define("FLASH_SIZE", storage.flash.get_flash_size())
+build_flags.define("FLASH_NUM_SECTORS", storage.flash.get_num_sectors())
+build_flags.define("FLASH_EMPTY_VAL", storage.flash.empty_value)
+
+match storage.flash.sector_sizes:
     case UniformSectors(size, _):
         build_flags.define("FLASH_SECTOR_SIZE", size)
+
+# SPI Flash Configuration
+if kb_json.storage is not None:
+    spi = kb_json.storage.spi
+    signals = driver.metadata.spi[spi.peripheral]
+
+    build_flags.define(
+        "SPI_FLASH_JEDEC_IDS", utils.to_c_array(kb_json.storage.jedec_ids)
+    )
+    build_flags.define("SPI_PERIPHERAL_NUM", spi.peripheral)
+    build_flags.define("SPI_MAX_FREQUENCY", spi.max_frequency)
+    ports, pin_nums = driver.metadata.to_gpio_array([spi.cs])
+    build_flags.define("SPI_CS_PORT", ports[0])
+    build_flags.define("SPI_CS_PIN", pin_nums[0])
+    ports, pin_nums = driver.metadata.to_gpio_array([spi.sck, spi.miso, spi.mosi])
+    build_flags.define("SPI_PORTS", utils.to_c_array(ports))
+    build_flags.define("SPI_PINS", utils.to_c_array(pin_nums))
+    build_flags.define(
+        "SPI_ALTERNATE_FUNCTIONS",
+        utils.to_c_array(
+            [signals.sck[spi.sck], signals.miso[spi.miso], signals.mosi[spi.mosi]]
+        ),
+    )
 
 # RAM Configuration
 build_flags.linker_defsym("RAM_SIZE", driver.metadata.ram_size)
@@ -74,7 +100,7 @@ build_flags.define("USB_PRODUCT_ID", kb_json.usb.pid)
 
 # Analog Configuration
 build_flags.define("ADC_NUM_CHANNELS", len(driver.metadata.adc.input_pins))
-channel_ports, channel_pins = driver.metadata.adc.to_gpio_array(
+channel_ports, channel_pins = driver.metadata.to_gpio_array(
     driver.metadata.adc.input_pins
 )
 build_flags.define("ADC_CHANNEL_PORTS", utils.to_c_array(channel_ports))
@@ -92,7 +118,7 @@ if kb_json.analog.mux is not None:
     mux = kb_json.analog.mux
 
     build_flags.define("ADC_NUM_MUX_SELECT_PINS", len(mux.select))
-    ports, pin_nums = driver.metadata.adc.to_gpio_array(mux.select)
+    ports, pin_nums = driver.metadata.to_gpio_array(mux.select)
     build_flags.define("ADC_MUX_SELECT_PORTS", utils.to_c_array(ports))
     build_flags.define("ADC_MUX_SELECT_PINS", utils.to_c_array(pin_nums))
 
@@ -101,7 +127,7 @@ if kb_json.analog.power is not None:
     power = kb_json.analog.power
 
     build_flags.define("ADC_NUM_POWER_GROUPS", len(power.groups))
-    ports, pin_nums = driver.metadata.adc.to_gpio_array([x.pin for x in power.groups])
+    ports, pin_nums = driver.metadata.to_gpio_array([x.pin for x in power.groups])
     build_flags.define("ADC_POWER_PORTS", utils.to_c_array(ports))
     build_flags.define("ADC_POWER_PINS", utils.to_c_array(pin_nums))
     build_flags.define("ADC_POWER_ACTIVE_HIGH", int(power.active_high))
@@ -126,20 +152,15 @@ build_flags.define(
 )
 
 # Wear leveling configuration
-wear_leveling = kb_json.wear_leveling
-wl_virtual_size = (wear_leveling and wear_leveling.virtual_size) or 8192
-wl_write_log_size = (wear_leveling and wear_leveling.write_log_size) or 65536
-wl_backing_store_size = wl_virtual_size + wl_write_log_size
+build_flags.define("WL_VIRTUAL_SIZE", kb_json.wear_leveling.virtual_size)
+build_flags.define("WL_WRITE_LOG_SIZE", kb_json.wear_leveling.write_log_size)
+build_flags.define("WL_BASE_SECTOR", storage.base_sector)
+build_flags.define("WL_BASE_ADDRESS", storage.base_address)
+build_flags.define("WL_BANK_NUM_SECTORS", storage.bank_num_sectors)
+build_flags.define("WL_BANK_SIZE", storage.bank_size)
 
-build_flags.define("WL_VIRTUAL_SIZE", wl_virtual_size)
-build_flags.define("WL_WRITE_LOG_SIZE", wl_write_log_size)
-
-# Reserve flash for wear leveling (round up to whole sectors from the end)
-wl_base_address = flash_size - driver.metadata.flash.round_up_to_flash_sectors(
-    wl_backing_store_size
-)
-build_flags.define("WL_BASE_ADDRESS", wl_base_address)
-build_flags.linker_defsym("WL_BASE_ADDRESS", wl_base_address)
+if storage.dual_bank:
+    build_flags.define("WL_DUAL_BANK")
 
 # Keyboard Configuration
 kb = kb_json.keyboard

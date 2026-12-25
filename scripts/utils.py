@@ -13,7 +13,13 @@
 
 import os
 from drivers import *
-from schema.keyboard import Keyboard, KeyboardAnalog, KeyboardAnalogPowerMode
+from dataclasses import dataclass
+from schema.keyboard import (
+    SPI_FLASH_SECTOR_SIZE,
+    Keyboard,
+    KeyboardAnalog,
+    KeyboardAnalogPowerMode,
+)
 
 
 class CompilerFlags:
@@ -117,6 +123,74 @@ def get_scan_groups(analog: KeyboardAnalog, driver: Driver):
         for group in groups
     ]
     return groups, matrix
+
+
+@dataclass
+class Storage:
+    flash: Flash
+    # Size of the MCU flash available to the firmware in bytes
+    firmware_size: int
+    # Source files of the flash driver that is not used
+    unused_sources: list[str]
+    # Whether wear leveling alternates between two banks
+    dual_bank: bool
+    base_sector: int
+    base_address: int
+    bank_num_sectors: int
+    bank_size: int
+
+
+# Get the storage of the persistent configuration. The banks are placed at the end of the flash.
+def get_storage(kb_json: Keyboard, driver: Driver):
+    wear_leveling = kb_json.wear_leveling
+    mcu_flash = driver.metadata.flash
+
+    if kb_json.storage is None:
+        flash = mcu_flash
+        unused_sources = ["spi_flash.c", f"hardware/{driver.family}/spi.c"]
+        dual_bank = False
+    else:
+        flash = Flash(
+            sector_sizes=UniformSectors(
+                size=SPI_FLASH_SECTOR_SIZE,
+                num_sectors=kb_json.storage.size // SPI_FLASH_SECTOR_SIZE,
+            ),
+            empty_value=0xFFFFFFFF,
+        )
+        unused_sources = ["flash.c", f"hardware/{driver.family}/flash.c"]
+        dual_bank = True
+    if wear_leveling.dual_bank is not None:
+        dual_bank = wear_leveling.dual_bank
+
+    num_sectors = flash.get_num_sectors()
+    base_sector = flash.get_base_sector(
+        wear_leveling.virtual_size + wear_leveling.write_log_size
+    )
+    bank_num_sectors = num_sectors - base_sector
+    bank_size = flash.get_flash_size() - flash.get_sector_address(base_sector)
+    if dual_bank:
+        sizes = [flash.get_sector_size(i) for i in range(num_sectors)]
+        # Both banks must have the same sector sizes.
+        if (
+            sizes[-2 * bank_num_sectors : -bank_num_sectors]
+            != sizes[-bank_num_sectors:]
+        ):
+            raise ValueError("Expected flash to fit two banks of the same sector sizes")
+        base_sector -= bank_num_sectors
+    base_address = flash.get_sector_address(base_sector)
+
+    return Storage(
+        flash=flash,
+        firmware_size=(
+            base_address if flash is mcu_flash else mcu_flash.get_flash_size()
+        ),
+        unused_sources=unused_sources,
+        dual_bank=dual_bank,
+        base_sector=base_sector,
+        base_address=base_address,
+        bank_num_sectors=bank_num_sectors,
+        bank_size=bank_size,
+    )
 
 
 # Resolve per-profile default keymaps

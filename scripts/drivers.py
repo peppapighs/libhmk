@@ -12,7 +12,7 @@
 # this program. If not, see <https://www.gnu.org/licenses/>.
 
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 
@@ -88,15 +88,19 @@ class Flash:
                 assert sector < num_sectors
                 return size
 
-    # Round up the required size to the minimum number of flash sectors (from the end)
-    def round_up_to_flash_sectors(self, required_size: int):
-        assert required_size <= self.get_flash_size()
-        total = 0
-        for i in range(self.get_num_sectors() - 1, -1, -1):
-            total += self.get_sector_size(i)
-            if total >= required_size:
-                return total
-        return total
+    # Get the address of a flash sector, relative to the start of the flash
+    def get_sector_address(self, sector: int):
+        return sum(self.get_sector_size(i) for i in range(sector))
+
+    # Get the first sector of the smallest region at the end of the flash that has at least the required size
+    def get_base_sector(self, required_size: int):
+        if required_size > self.get_flash_size():
+            raise ValueError(f"Expected flash to have at least {required_size} bytes")
+        sector = self.get_num_sectors()
+        while required_size > 0:
+            sector -= 1
+            required_size -= self.get_sector_size(sector)
+        return sector
 
 
 @dataclass
@@ -105,8 +109,6 @@ class ADC:
     max_resolution: int
     # ADC input pin names, in the same order as the ADC channels
     input_pins: list[str]
-    # Convert a list of ADC input pin names to a tuple of (GPIO port names, GPIO pin numbers)
-    to_gpio_array: Callable[[list[str]], tuple[list[str], list[str]]]
     # Whether the analog driver supports sensor power groups
     supports_power_groups: bool = False
 
@@ -124,11 +126,23 @@ class ADC:
 
 
 @dataclass
+class SPI:
+    # Mapping from supported GPIO pin names to alternate function numbers for each SPI signal
+    sck: dict[str, int]
+    miso: dict[str, int]
+    mosi: dict[str, int]
+
+
+@dataclass
 class Metadata:
     bootloader: Bootloader
     flash: Flash
     ram_size: int
     adc: ADC
+    # Convert a list of GPIO pin names to a tuple of (GPIO port names, GPIO pin numbers)
+    to_gpio_array: Callable[[list[str]], tuple[list[str], list[str]]]
+    # Mapping from SPI peripheral numbers to their pins. Empty if the SPI driver is not implemented.
+    spi: dict[int, SPI] = field(default_factory=dict)
 
 
 @dataclass
@@ -189,10 +203,10 @@ STM32F446XX = Driver(
                 "C4",
                 "C5",
             ],
-            to_gpio_array=lambda pins: (
-                [f"GPIO{pin[0]}" for pin in pins],
-                [f"GPIO_PIN_{pin[1:]}" for pin in pins],
-            ),
+        ),
+        to_gpio_array=lambda pins: (
+            [f"GPIO{pin[0]}" for pin in pins],
+            [f"GPIO_PIN_{pin[1:]}" for pin in pins],
         ),
     ),
 )
@@ -241,12 +255,17 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
                     "C4",
                     "C5",
                 ],
-                to_gpio_array=lambda pins: (
-                    [f"GPIO{pin[0]}" for pin in pins],
-                    [f"GPIO_PINS_{pin[1:]}" for pin in pins],
-                ),
                 supports_power_groups=True,
             ),
+            to_gpio_array=lambda pins: (
+                [f"GPIO{pin[0]}" for pin in pins],
+                [f"GPIO_PINS_{pin[1:]}" for pin in pins],
+            ),
+            spi={
+                1: SPI(sck={"A5": 5}, miso={"A6": 5}, mosi={"A7": 5}),
+                2: SPI(sck={"B13": 5}, miso={"C2": 5}, mosi={"C3": 5}),
+                3: SPI(sck={"B3": 6, "C10": 6}, miso={"C11": 6}, mosi={"C12": 6}),
+            },
         ),
     )
 

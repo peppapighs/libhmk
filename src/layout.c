@@ -256,8 +256,8 @@ static bool layout_set_profile(uint8_t profile) {
 
   advanced_key_clear();
   bool status = EECONFIG_WRITE(current_profile, &profile);
-  if (status && profile != 0)
-    status = EECONFIG_WRITE(last_non_default_profile, &profile);
+  if (profile != 0)
+    status &= EECONFIG_WRITE(last_non_default_profile, &profile);
   layout_load_advanced_keys();
 
   return status;

@@ -95,9 +95,30 @@ if analog.power is not None:
     if sorted(group_inputs) != sorted(inputs):
         raise ValueError("Expected each ADC input to be in exactly one power group")
 
+# Validate storage
+if kb_json.storage is not None:
+    if not driver.metadata.spi:
+        raise ValueError(f"SPI flash is not supported on {driver.family}")
+
+    spi = kb_json.storage.spi
+    if spi.peripheral not in driver.metadata.spi:
+        raise ValueError(f"SPI{spi.peripheral} is not supported on {driver.family}")
+
+    signals = driver.metadata.spi[spi.peripheral]
+    for name in ["sck", "miso", "mosi"]:
+        supported_pins = list(getattr(signals, name))
+        if getattr(spi, name) not in supported_pins:
+            raise ValueError(
+                f"Expected SPI{spi.peripheral} {name} pin to be one of {supported_pins}"
+            )
+    pins += [spi.cs, spi.sck, spi.miso, spi.mosi]
+
+# Validate that the wear leveling banks fit in the flash
+utils.get_storage(kb_json, driver)
+
 # Validate that each pin is only used once
 pins += [adc.input_pins[channel] for channel in inputs]
 if len(set(pins)) != len(pins):
     raise ValueError(
-        "Expected ADC input, multiplexer select, and power pins to be unique"
+        "Expected ADC input, multiplexer select, power, and SPI pins to be unique"
     )

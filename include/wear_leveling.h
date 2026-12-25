@@ -29,11 +29,11 @@ _Static_assert(WL_VIRTUAL_SIZE % 4 == 0,
 _Static_assert(WL_WRITE_LOG_SIZE % 4 == 0,
                "WL_WRITE_LOG_SIZE must be word-aligned.");
 
-// Flash space in bytes used by the wear leveling module
+// Flash space in bytes used by the wear leveling module in each bank
 #define WL_BACKING_STORE_SIZE (WL_VIRTUAL_SIZE + WL_WRITE_LOG_SIZE)
 
-_Static_assert(WL_BACKING_STORE_SIZE <= FLASH_SIZE,
-               "The wear leveling backing store must fit in flash.");
+_Static_assert(WL_BACKING_STORE_SIZE <= WL_BANK_SIZE,
+               "The wear leveling backing store must fit in each bank.");
 
 //--------------------------------------------------------------------+
 // Wear Leveling Write Log Entry
@@ -41,6 +41,7 @@ _Static_assert(WL_BACKING_STORE_SIZE <= FLASH_SIZE,
 
 #define WL_LOG_ENTRY_SIZE 8
 #define WL_MAX_BYTES_PER_ENTRY (WL_VIRTUAL_SIZE <= 8192 ? 6 : 5)
+#define WL_FIRST_WORD_BYTES (WL_MAX_BYTES_PER_ENTRY - 4)
 
 typedef union __attribute__((packed)) {
   struct __attribute__((packed)) {
@@ -81,6 +82,16 @@ extern uint8_t wl_cache[];
 void wear_leveling_init(void);
 
 /**
+ * @brief Wear leveling task
+ *
+ * If `WL_DUAL_BANK` is defined, this function erases the other bank one sector
+ * at a time, so that the next consolidation does not have to erase it.
+ *
+ * @return None
+ */
+void wear_leveling_task(void);
+
+/**
  * @brief Erase the virtual storage
  *
  * @return true if the erase was successful, false otherwise
@@ -100,6 +111,9 @@ bool wear_leveling_read(uint32_t addr, void *buf, uint32_t len);
 
 /**
  * @brief Write data to the virtual storage
+ *
+ * If the flash write fails, the cache is still updated, but the changes are
+ * lost after a reboot.
  *
  * @param addr Address to write to
  * @param buf Buffer to write from

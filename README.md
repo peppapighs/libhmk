@@ -22,7 +22,7 @@ This repository contains libraries for building a Hall-effect keyboard firmware.
 - [x] **Toggle**: Toggle between key press and key release. Hold the key for normal behavior.
 - [x] **N-Key Rollover**: Support for N-Key Rollover and automatically fall back to 6-Key Rollover in BIOS.
 - [x] **Automatic Calibration**: Automatically calibrate the analog input without requiring user intervention.
-- [x] **EEPROM Emulation**: No external EEPROM required. Emulate EEPROM using the internal flash memory.
+- [x] **EEPROM Emulation**: No external EEPROM required. Emulate EEPROM using the MCU flash, or an external SPI flash.
 - [x] **Web Configurator**: Configure the firmware using [hmkconf](https://github.com/peppapighs/hmkconf) without needing to recompile the firmware.
 - [x] **Tick Rate**: Customizable tick rate for Tap-Hold and Dynamic Keystroke.
 - [x] **8kHz Polling Rate**: Support for 8kHz polling rate on some microcontrollers (e.g., AT32F405xx).

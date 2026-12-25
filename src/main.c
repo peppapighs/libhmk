@@ -60,6 +60,7 @@ int main(void) {
     matrix_scan();
     layout_task();
     xinput_task();
+    wear_leveling_task();
   }
 
   return 0;

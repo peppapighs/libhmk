@@ -39,15 +39,6 @@ bool flash_erase(uint32_t sector) {
   return success;
 }
 
-bool flash_read(uint32_t addr, void *buf, uint32_t len) {
-  if (addr + len * 4 > FLASH_SIZE)
-    return false;
-
-  memcpy(buf, (void *)(FLASH_BASE + addr), len * 4);
-
-  return true;
-}
-
 bool flash_write(uint32_t addr, const void *buf, uint32_t len) {
   if (addr + len * 4 > FLASH_SIZE)
     return false;

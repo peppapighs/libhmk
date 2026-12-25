@@ -176,8 +176,11 @@ bool migration_try_migrate(void) {
 
   // Make sure the configuration is valid after migration
   ((eeconfig_t *)bufs[current_buf])->magic_end = EECONFIG_MAGIC_END;
-  // We reflect the update in the flash.
-  return wear_leveling_write(0, &bufs[current_buf], sizeof(eeconfig_t));
+  // We reflect the update in the flash. If the flash write fails, the cache is
+  // still updated so we must not reset the configuration.
+  wear_leveling_write(0, &bufs[current_buf], sizeof(eeconfig_t));
+
+  return true;
 }
 
 //--------------------------------------------------------------------+

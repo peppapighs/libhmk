@@ -29,16 +29,16 @@
 void flash_init(void);
 
 /**
- * @brief Get the size of a flash sector
+ * @brief Check whether an erase or write operation is in progress
  *
- * @param sector Sector to get the size of
- *
- * @return The size of the sector in bytes, or 0 if invalid
+ * @return true if an operation is in progress, false otherwise
  */
-uint32_t flash_sector_size(uint32_t sector);
+bool flash_busy(void);
 
 /**
  * @brief Erase a flash sector
+ *
+ * This function may return before the operation is complete.
  *
  * @param sector Sector to erase
  *

@@ -15,13 +15,17 @@
 
 #include "hardware/hardware.h"
 
-uint32_t flash_sector_size(uint32_t sector) {
-#if defined(FLASH_SECTOR_SIZE)
-  return sector < FLASH_NUM_SECTORS ? FLASH_SECTOR_SIZE : 0;
-#elif defined(FLASH_SECTOR_SIZES)
-  static const uint32_t flash_sector_sizes[] = FLASH_SECTOR_SIZES;
-  return sector < FLASH_NUM_SECTORS ? flash_sector_sizes[sector] : 0;
-#else
-#error "FLASH_SECTOR_SIZE or FLASH_SECTOR_SIZES must be defined"
-#endif
+#include "mcu.h"
+
+// `flash_erase()` and `flash_write()` only return after the operation is
+// complete.
+bool flash_busy(void) { return false; }
+
+bool flash_read(uint32_t addr, void *buf, uint32_t len) {
+  if (addr + len * 4 > FLASH_SIZE)
+    return false;
+
+  memcpy(buf, (void *)(FLASH_BASE + addr), len * 4);
+
+  return true;
 }

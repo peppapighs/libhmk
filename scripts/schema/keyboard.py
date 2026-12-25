@@ -12,6 +12,7 @@
 # this program. If not, see <https://www.gnu.org/licenses/>.
 
 from enum import Enum
+from typing import Annotated
 from pydantic import BaseModel, Field, NonNegativeInt, PositiveFloat, PositiveInt
 
 
@@ -126,12 +127,46 @@ class KeyboardCalibration(BaseModel):
     initial_bottom_out_threshold: NonNegativeInt
 
 
-# Wear leveling Configuration
+# Wear leveling Configuration. Changing these options may reset the persistent configuration.
 class KeyboardWearLeveling(BaseModel):
     # Size of the virtual persistent storage in bytes. There must be enough RAM of this size to hold the entire virtual storage.
-    virtual_size: int = Field(ge=1, le=16384)
+    virtual_size: int = Field(ge=1, le=16384, default=8192)
     # Size of the write log in bytes
-    write_log_size: int = Field(ge=1, le=65536)
+    write_log_size: int = Field(ge=1, le=65536, default=65536)
+    # Set to true to keep the previous data in another bank, in case the power is lost while writing. It uses twice the flash space. Default to true for the SPI flash, and false for the MCU flash.
+    dual_bank: bool | None = None
+
+
+# Sector size of the SPI flash in bytes
+SPI_FLASH_SECTOR_SIZE = 4096
+
+
+class KeyboardStorageType(str, Enum):
+    SPI_FLASH = "spi_flash"
+
+
+class KeyboardStorageSPI(BaseModel):
+    # SPI peripheral number
+    peripheral: PositiveInt
+    # Maximum SPI clock frequency in Hz supported by the SPI flash
+    max_frequency: int = Field(ge=1000000, default=27000000)
+    # GPIO pin names. `cs` can be any pin. See `scripts/drivers.py` for the supported pins of the other signals.
+    cs: str = Field(pattern=r"^[A-Z][0-9]{1,2}$")
+    sck: str
+    miso: str
+    mosi: str
+
+
+# Storage Configuration
+class KeyboardStorage(BaseModel):
+    type: KeyboardStorageType
+    spi: KeyboardStorageSPI
+    # Size of the SPI flash in bytes. It must have 4KB sectors, 256-byte pages, and 3-byte addresses.
+    size: int = Field(gt=0, le=16777216, multiple_of=SPI_FLASH_SECTOR_SIZE)
+    # JEDEC IDs of the SPI flash chips that can be used with this keyboard. Each chip must have at least `size` bytes.
+    jedec_ids: list[Annotated[str, Field(pattern=r"^0x[0-9A-Fa-f]{6}$")]] = Field(
+        min_length=1
+    )
 
 
 class KeyboardLayoutKey(BaseModel):
@@ -168,7 +203,9 @@ class Keyboard(BaseModel):
     hardware: KeyboardHardware
     analog: KeyboardAnalog
     calibration: KeyboardCalibration
-    wear_leveling: KeyboardWearLeveling | None = None
+    wear_leveling: KeyboardWearLeveling = KeyboardWearLeveling()
+    # `None` if the persistent configuration is stored in the MCU flash
+    storage: KeyboardStorage | None = None
     layout: KeyboardLayout
     # Default keymap
     keymap: list[list[str]] | None = None
