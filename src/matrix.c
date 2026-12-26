@@ -20,27 +20,50 @@
 #include "hardware/hardware.h"
 #include "lib/bitmap.h"
 
-#define EMA_FRACTION_BITS 16
+#define FILTER_FRACTION_BITS 12
+#define FILTER_ONE (1 << FILTER_FRACTION_BITS)
 
-// Store the fractional bits of the EMA results to reduce rounding errors.
-static int32_t ema_state[NUM_KEYS];
+_Static_assert(0 <= MATRIX_EMA_ALPHA_EXPONENT && MATRIX_EMA_ALPHA_EXPONENT <= 8,
+               "Invalid exponent of the alpha parameter");
 
-// Exponential moving average (EMA) filter
-__attribute__((always_inline)) static inline uint16_t
-matrix_filter(uint8_t key, uint16_t value) {
-  ema_state[key] += (((int32_t)value << EMA_FRACTION_BITS) - ema_state[key]) >>
-                    MATRIX_EMA_ALPHA_EXPONENT;
-  return (uint16_t)((ema_state[key] + (1 << (EMA_FRACTION_BITS - 1))) >>
-                    EMA_FRACTION_BITS);
+// Filtered ADC values with fractional bits to reduce rounding errors
+static int32_t filter_state[NUM_KEYS];
+
+// Difference between the raw ADC value and the filtered ADC value
+__attribute__((always_inline)) static inline int32_t
+matrix_filter_diff(uint8_t key, uint16_t value) {
+#if defined(MATRIX_INVERT_ADC_VALUES)
+  value = ADC_MAX_VALUE - value;
+#endif
+  return ((int32_t)value << FILTER_FRACTION_BITS) - filter_state[key];
 }
 
-__attribute__((always_inline)) static inline uint16_t
-matrix_analog_read(uint8_t key) {
-#if defined(MATRIX_INVERT_ADC_VALUES)
-  return ADC_MAX_VALUE - analog_read(key);
-#else
-  return analog_read(key);
-#endif
+// Update the filtered ADC value of the specified key. Return false if there are
+// no new raw ADC values.
+__attribute__((always_inline)) static inline bool
+matrix_filter_update(uint8_t key) {
+  uint16_t readings[ADC_NUM_READINGS];
+  if (!analog_read(key, readings))
+    return false;
+
+  int32_t diff = matrix_filter_diff(key, readings[0]);
+
+  // We use the reading closest to the filtered ADC value assuming that a noise
+  // spike cannot affect all readings at once.
+  for (uint32_t i = 1; i < ADC_NUM_READINGS; i++) {
+    const int32_t new_diff = matrix_filter_diff(key, readings[i]);
+    if (M_ABS(new_diff) < M_ABS(diff))
+      diff = new_diff;
+  }
+
+  const int32_t alpha =
+      (FILTER_ONE >> MATRIX_EMA_ALPHA_EXPONENT) + M_ABS(diff) / 8;
+  filter_state[key] +=
+      alpha >= FILTER_ONE ? diff : (diff * alpha) >> FILTER_FRACTION_BITS;
+  key_matrix[key].adc_filtered =
+      (uint16_t)((filter_state[key] + FILTER_ONE / 2) >> FILTER_FRACTION_BITS);
+
+  return true;
 }
 
 __attribute__((always_inline)) static inline uint16_t
@@ -66,8 +89,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
 
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
     key_matrix[i].adc_filtered = eeconfig->calibration.initial_rest_value;
-    ema_state[i] = (int32_t)eeconfig->calibration.initial_rest_value
-                   << EMA_FRACTION_BITS;
+    filter_state[i] = (int32_t)eeconfig->calibration.initial_rest_value
+                      << FILTER_FRACTION_BITS;
     key_matrix[i].adc_rest_value = eeconfig->calibration.initial_rest_value;
     key_matrix[i].adc_bottom_out_value =
         matrix_bottom_out_value(i, eeconfig->calibration.initial_rest_value);
@@ -85,14 +108,10 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
     analog_task();
 
     for (uint32_t i = 0; i < NUM_KEYS; i++) {
-      const uint16_t new_adc_filtered =
-          matrix_filter((uint8_t)i, matrix_analog_read((uint8_t)i));
-
-      key_matrix[i].adc_filtered = new_adc_filtered;
-
       // Track the smallest value seen during the calibration
-      if (new_adc_filtered < key_matrix[i].adc_rest_value)
-        key_matrix[i].adc_rest_value = new_adc_filtered;
+      if (matrix_filter_update((uint8_t)i) &&
+          key_matrix[i].adc_filtered < key_matrix[i].adc_rest_value)
+        key_matrix[i].adc_rest_value = key_matrix[i].adc_filtered;
     }
   }
 
@@ -111,11 +130,12 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
 
 void matrix_scan(void) {
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
-    const uint16_t new_adc_filtered =
-        matrix_filter((uint8_t)i, matrix_analog_read((uint8_t)i));
-    const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
+    // The key state only changes when there are new raw ADC values
+    if (!matrix_filter_update((uint8_t)i))
+      continue;
 
-    key_matrix[i].adc_filtered = new_adc_filtered;
+    const uint16_t new_adc_filtered = key_matrix[i].adc_filtered;
+    const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
 
     if (new_adc_filtered >=
         key_matrix[i].adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)

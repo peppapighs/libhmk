@@ -98,13 +98,17 @@ static volatile bool adc_initialized = false;
 // Buffer for DMA transfer
 __attribute__((
     aligned(8))) static volatile uint16_t adc_buffer[ADC_NUM_SCAN_INPUTS];
-// ADC values for each key
-static volatile uint16_t adc_values[NUM_KEYS];
+// ADC values for each key and each reading
+static volatile uint16_t adc_values[NUM_KEYS][ADC_NUM_READINGS];
+// Set to true when all the readings of each key are updated
+static volatile bool adc_updated[NUM_KEYS];
 
 // Current scan group. Always zero if there is only one scan group.
 static uint8_t current_scan_group = 0;
 // Current multiplexer input channel. Always zero if there are no multiplexers.
 static uint8_t current_mux_channel = 0;
+// Current reading index of the multiplexer input channel
+static uint8_t current_reading = 0;
 // Number of completed scans
 static volatile uint32_t scan_count = 0;
 // Whether the scan loop is running
@@ -173,6 +177,13 @@ static void scan_start(void) {
 }
 
 static void scan_next(void) {
+  current_reading = (current_reading + 1) % ADC_NUM_READINGS;
+  if (current_reading != 0) {
+    // Read the same multiplexer input channel again without any delay
+    scan_delay(0);
+    return;
+  }
+
   current_mux_channel = (current_mux_channel + 1) % ADC_NUM_MUX_CHANNELS;
   const bool group_done = (current_mux_channel == 0);
 
@@ -322,7 +333,18 @@ void analog_init(void) {
 
 void analog_task(void) {}
 
-uint16_t analog_read(uint8_t key) { return adc_values[key]; }
+bool analog_read(uint8_t key, uint16_t readings[ADC_NUM_READINGS]) {
+  if (!adc_updated[key])
+    return false;
+
+  // Clear the flag before copying the ADC values. Otherwise, we may miss the
+  // next update.
+  adc_updated[key] = false;
+  for (uint32_t i = 0; i < ADC_NUM_READINGS; i++)
+    readings[i] = adc_values[key][i];
+
+  return true;
+}
 
 #if ADC_NUM_POWER_GROUPS > 0
 void analog_power_set(bool on) {
@@ -363,8 +385,11 @@ void DMA1_Channel1_IRQHandler(void) {
     for (uint32_t i = 0; i < ADC_NUM_SCAN_INPUTS; i++) {
       const uint16_t key =
           scan_matrix[current_scan_group][current_mux_channel][i];
-      if (key)
-        adc_values[key - 1] = adc_buffer[i];
+      if (key) {
+        adc_values[key - 1][current_reading] = adc_buffer[i];
+        if (current_reading == ADC_NUM_READINGS - 1)
+          adc_updated[key - 1] = true;
+      }
     }
 
     scan_next();

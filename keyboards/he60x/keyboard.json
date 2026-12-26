@@ -20,6 +20,8 @@
   "analog": {
     "invert_adc": true,
     "delay": 5,
+    "num_readings": 2,
+    "ema_alpha_exponent": 1,
     "mux": {
       "select": ["C1", "C2", "C3"],
       "input": ["A3", "A2", "A1", "A0", "A7", "A6", "A5", "A4"],

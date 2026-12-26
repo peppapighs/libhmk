@@ -52,6 +52,7 @@
 #define M_ARRAY_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
 #define M_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define M_MAX(a, b) ((a) > (b) ? (a) : (b))
+#define M_ABS(a) ((a) < 0 ? -(a) : (a))
 #define M_DIV_CEIL(n, d) (((n) + (d) - 1) / (d))
 #define M_BIT(n) (1UL << (n))
 #define M_IS_POWER_OF_TWO(n) (((n) != 0) && (((n) & ((n) - 1)) == 0))

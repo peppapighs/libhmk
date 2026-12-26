@@ -113,6 +113,10 @@ class KeyboardAnalog(BaseModel):
     invert_adc: bool = False
     # Delay in microseconds to allow the multiplexer outputs to settle
     delay: NonNegativeInt | None = None
+    # Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans.
+    num_readings: int | None = Field(ge=1, le=255, default=None)
+    # See `MATRIX_EMA_ALPHA_EXPONENT` in `include/matrix.h`
+    ema_alpha_exponent: int | None = Field(ge=0, le=8, default=None)
     raw: KeyboardAnalogRaw | None = None
     mux: KeyboardAnalogMux | None = None
     # `None` if the sensors are always powered
@@ -121,9 +125,9 @@ class KeyboardAnalog(BaseModel):
 
 # Calibration Configuration
 class KeyboardCalibration(BaseModel):
-    # See `include/lib/eeconfig.h`
+    # See `include/eeconfig.h`
     initial_rest_value: NonNegativeInt
-    # See `include/lib/eeconfig.h`
+    # See `include/eeconfig.h`
     initial_bottom_out_threshold: NonNegativeInt
 
 

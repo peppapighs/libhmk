@@ -27,11 +27,13 @@
 #endif
 
 #if !defined(MATRIX_EMA_ALPHA_EXPONENT)
-// Exponent of the alpha parameter of the exponential moving average (EMA)
-// filter used to smooth the ADC values. Higher values will result in smoother
-// but slower changes in the filtered ADC values. The alpha parameter is used in
-// the formula: y_n = alpha * x_n + (1 - alpha) * y_{n-1}
-#define MATRIX_EMA_ALPHA_EXPONENT 4
+// Exponent of the minimum alpha parameter of the adaptive exponential moving
+// average (EMA) filter used to smooth the ADC values. Higher values will result
+// in smoother but slower changes in the filtered ADC values. The alpha
+// parameter is used in the following formula:
+//   alpha = min(1, 1 / 2^MATRIX_EMA_ALPHA_EXPONENT + |x_n - y_{n-1}| / 8)
+//   y_n = alpha * x_n + (1 - alpha) * y_{n-1}
+#define MATRIX_EMA_ALPHA_EXPONENT 2
 #endif
 
 #if !defined(MATRIX_CALIBRATION_EPSILON)

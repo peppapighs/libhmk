@@ -83,7 +83,7 @@ def to_c_struct(value: dict):
     return f"{{{', '.join(f'.{k} = {v}' for k, v in value.items())}}}"
 
 
-# Convert a Pyhon list to a C array slice definition
+# Convert a Python list to a C array slice definition
 def to_slice_def(name: str, arr: list | bytes):
     return f"#define {name.upper()} {', '.join(str(x) for x in arr)}"
 

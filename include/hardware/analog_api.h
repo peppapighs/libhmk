@@ -28,6 +28,14 @@
 #error "ADC_CHANNEL_PORTS and ADC_CHANNEL_PINS are not defined"
 #endif
 
+#if !defined(ADC_NUM_READINGS)
+// Number of times each key is read in every scan
+#define ADC_NUM_READINGS 2
+#endif
+
+_Static_assert(1 <= ADC_NUM_READINGS && ADC_NUM_READINGS <= 255,
+               "Invalid number of readings");
+
 #if !defined(ADC_NUM_MUX_SELECT_PINS)
 // Number of multiplexer select pins. If zero, there are no multiplexers.
 #define ADC_NUM_MUX_SELECT_PINS 0
@@ -108,20 +116,25 @@ void analog_init(void);
 void analog_task(void);
 
 /**
- * @brief Read the raw ADC value of the specified key
+ * @brief Get the new raw ADC values of the specified key
+ *
+ * Each ADC value is only returned once. After that, this function returns false
+ * until the ADC reads the key again.
  *
  * @param key Key index
+ * @param readings Buffer for the raw ADC value of each reading. It is not
+ * modified if there are no new ADC values.
  *
- * @return Raw ADC value
+ * @return true if there are new ADC values, false otherwise
  */
-uint16_t analog_read(uint8_t key);
+bool analog_read(uint8_t key, uint16_t readings[ADC_NUM_READINGS]);
 
 #if ADC_NUM_POWER_GROUPS > 0
 /**
  * @brief Power on or off all the sensors
  *
  * This function does not wait for the sensors to settle after powering them on.
- * `analog_read()` returns the last ADC value while the sensors are powered off.
+ * There are no new ADC values while the sensors are powered off.
  *
  * @param on Whether to power on the sensors
  *

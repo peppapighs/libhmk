@@ -110,6 +110,12 @@ build_flags.define("ADC_RESOLUTION", utils.get_adc_resolution(kb_json, driver))
 if kb_json.analog.invert_adc:
     build_flags.define("MATRIX_INVERT_ADC_VALUES")
 
+if kb_json.analog.num_readings is not None:
+    build_flags.define("ADC_NUM_READINGS", kb_json.analog.num_readings)
+
+if kb_json.analog.ema_alpha_exponent is not None:
+    build_flags.define("MATRIX_EMA_ALPHA_EXPONENT", kb_json.analog.ema_alpha_exponent)
+
 if kb_json.analog.delay is not None:
     build_flags.define("ADC_SAMPLE_DELAY", kb_json.analog.delay)
 

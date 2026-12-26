@@ -78,8 +78,14 @@ static volatile bool adc_initialized = false;
 // Buffer for DMA transfer
 __attribute__((
     aligned(8))) static volatile uint16_t adc_buffer[ADC_NUM_SCAN_INPUTS];
-// ADC values for each key
-static volatile uint16_t adc_values[NUM_KEYS];
+// ADC values for each key and each reading
+static volatile uint16_t adc_values[NUM_KEYS][ADC_NUM_READINGS];
+// Set to true when all the readings of each key are updated
+static volatile bool adc_updated[NUM_KEYS];
+
+static void conversion_start(void) {
+  HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer, ADC_NUM_SCAN_INPUTS);
+}
 
 void analog_init(void) {
   ADC_ChannelConfTypeDef channel_config = {0};
@@ -178,7 +184,7 @@ void analog_init(void) {
 #endif
 
   // Start the conversion loop
-  HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer, ADC_NUM_SCAN_INPUTS);
+  conversion_start();
 
   // Wait for the ADC values to be initialized
   while (!adc_initialized)
@@ -187,7 +193,18 @@ void analog_init(void) {
 
 void analog_task(void) {}
 
-uint16_t analog_read(uint8_t key) { return adc_values[key]; }
+bool analog_read(uint8_t key, uint16_t readings[ADC_NUM_READINGS]) {
+  if (!adc_updated[key])
+    return false;
+
+  // Clear the flag before copying the ADC values. Otherwise, we may miss the
+  // next update.
+  adc_updated[key] = false;
+  for (uint32_t i = 0; i < ADC_NUM_READINGS; i++)
+    readings[i] = adc_values[key][i];
+
+  return true;
+}
 
 //--------------------------------------------------------------------+
 // Interrupt Handlers
@@ -203,12 +220,23 @@ void TIM1_UP_TIM10_IRQHandler(void) { HAL_TIM_IRQHandler(&tim_handle); }
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
   static uint8_t current_mux_channel = 0;
+  static uint8_t current_reading = 0;
 
   if (hadc == &adc_handle) {
     for (uint32_t i = 0; i < ADC_NUM_SCAN_INPUTS; i++) {
       const uint16_t key = scan_matrix[0][current_mux_channel][i];
-      if (key)
-        adc_values[key - 1] = adc_buffer[i];
+      if (key) {
+        adc_values[key - 1][current_reading] = adc_buffer[i];
+        if (current_reading == ADC_NUM_READINGS - 1)
+          adc_updated[key - 1] = true;
+      }
+    }
+
+    current_reading = (current_reading + 1) % ADC_NUM_READINGS;
+    if (current_reading != 0) {
+      // Read the same multiplexer input channel again without any delay
+      conversion_start();
+      return;
     }
 
     current_mux_channel = (current_mux_channel + 1) % ADC_NUM_MUX_CHANNELS;
@@ -228,7 +256,7 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
     HAL_TIM_Base_Start_IT(&tim_handle);
 #else
     // Immediately start the next conversion
-    HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer, ADC_NUM_SCAN_INPUTS);
+    conversion_start();
 #endif
   }
 }
@@ -240,7 +268,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     // ADC is still converting
     HAL_TIM_Base_Stop_IT(&tim_handle);
     // Start the next conversion
-    HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer, ADC_NUM_SCAN_INPUTS);
+    conversion_start();
   }
 }
 #endif

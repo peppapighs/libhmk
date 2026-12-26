@@ -108,8 +108,6 @@ _Static_assert(M_ARRAY_SIZE(distance_lut) == DISTANCE_LUT_SIZE,
 /**
  * @brief Convert ADC value to distance in the range [0, 255]
  *
- * This function assumes that the following invariant holds:
- *
  * @param adc ADC value
  * @param adc_rest_value ADC value when the key is fully released
  * @param adc_bottom_out_value ADC value when the key is fully pressed
