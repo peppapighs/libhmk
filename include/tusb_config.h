@@ -15,7 +15,8 @@
 
 #pragma once
 
-#include "common.h"
+// We do not include `common.h` here to avoid compiling TinyUSB every time
+// `keyboard.json` changes.
 
 #if !defined(CFG_TUSB_MCU)
 #error "CFG_TUSB_MCU is not defined"

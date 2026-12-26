@@ -67,7 +67,7 @@ The development branch is `dev`, which contains the latest features and bug fixe
 
 To develop a new keyboard, create a new directory under `keyboards/` with your keyboard's name. This directory should include the following files:
 
-- `keyboard.json`: A JSON file containing metadata about your keyboard, used for both firmware compilation and the web configurator. Refer to [`scripts/schema/keyboard.py`](scripts/schema/keyboard.py) for the schema.
+- `keyboard.json`: A JSON file containing metadata about your keyboard, used for both firmware compilation and the web configurator. Refer to [`scripts/schema/keyboard.py`](scripts/schema/keyboard.py) for the schema. Run `python scripts/check.py` to check it without building the firmware.
 - `config.h` (Optional): Additional configuration header for your keyboard to define custom configurations beyond what's specified in `keyboard.json`.
 
 You can use an existing keyboard implementation as a reference. If your keyboard hardware isn't currently supported by the firmware, you'll need to implement the necessary drivers and features. See the [Porting](#porting) section for more details.
@@ -82,7 +82,7 @@ Hardware drivers follow this directory structure:
 - [`include/hardware/`](include/hardware/): Contains hardware driver interface headers that declare functions to be implemented
 - [`src/hardware/`](src/hardware/): Contains hardware driver implementations of the functions declared in the header files
 - [`linker/`](linker/): Contains linker scripts for supported microcontrollers
-- [`scripts/drivers.py`](scripts/drivers.py): Contains the driver configuration for each supported microcontroller. Each driver must implement the `Driver` class.
+- [`scripts/drivers.py`](scripts/drivers.py): Contains the driver configuration for each supported microcontroller. Each driver must implement the `Driver` class, and be added to `DRIVERS`.
 
 You can refer to existing hardware drivers as examples when implementing support for new hardware.
 

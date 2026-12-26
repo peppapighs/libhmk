@@ -4,29 +4,42 @@ sys.path.append("scripts")
 
 import argparse
 import configparser
+import json
 import os
-import scripts.utils as utils
+from drivers import get_driver
+
+
+# Get the PlatformIO environment options that are specific to the keyboard.
+def get_env_options(keyboard: str):
+    path = os.path.join("keyboards", keyboard, "keyboard.json")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            driver = get_driver(json.load(f)["hardware"]["driver"])
+    except (OSError, ValueError) as e:
+        sys.exit(f"{path}: {e}")
+    except (KeyError, TypeError):
+        sys.exit(f"{path}: `hardware.driver` is required")
+    return driver.platformio.get_env_options()
 
 
 if __name__ == "__main__":
-    keyboards = [
+    keyboards = sorted(
         keyboard
         for keyboard in os.listdir("keyboards")
         if os.path.isdir(os.path.join("keyboards", keyboard))
-    ]
+    )
 
     parser = argparse.ArgumentParser(description="PlatformIO Project Setup")
     parser.add_argument(
-        "--keyboard", "-k", choices=keyboards, required=True, help="Select a keyboard"
+        "--keyboard",
+        "-k",
+        choices=keyboards,
+        required=True,
+        help="Select the default keyboard. The other keyboards are available through `pio run -e <keyboard>`",
     )
     args = parser.parse_args()
 
-    keyboard: str = args.keyboard
-    driver = utils.get_driver(keyboard)
-
-    build_flags = ["${env.build_flags}"]
     build_src_flags = [
-        "${env.build_src_flags}",
         "-Werror",
         "-Wall",
         "-Wextra",
@@ -37,27 +50,16 @@ if __name__ == "__main__":
         "-Wstrict-prototypes",
         "-Wno-unused-parameter",
     ]
-    extra_scripts = [
-        "pre:scripts/get_deps.py",
-        "pre:scripts/validate.py",
-        "pre:scripts/make.py",
-        "pre:scripts/metadata.py",
-    ]
-    lib_deps = ["https://github.com/hathach/tinyusb.git#0.20.0"]
 
     pio_config = configparser.ConfigParser()
-    pio_config[f"env:{keyboard}"] = {
-        "board": driver.platformio.board,
-        "board_build.ldscript": f"linker/{driver.platformio.ldscript}",
-        "build_flags": "\n".join(build_flags),
-        "build_src_filter": "${env.build_src_filter}",
+    pio_config["platformio"] = {"default_envs": args.keyboard}
+    pio_config["env"] = {
         "build_src_flags": "\n".join(build_src_flags),
-        "extra_scripts": "\n".join(extra_scripts),
-        "framework": driver.platformio.framework,
-        "lib_deps": "\n".join(lib_deps),
-        "platform": driver.platformio.platform,
+        "extra_scripts": "pre:scripts/build.py",
         "upload_protocol": "dfu",
     }
+    for keyboard in keyboards:
+        pio_config[f"env:{keyboard}"] = get_env_options(keyboard)
 
     with open("platformio.ini", "w") as f:
         pio_config.write(f)

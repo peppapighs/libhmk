@@ -17,7 +17,7 @@
 
 #include "eeconfig.h"
 #include "hardware/hardware.h"
-#include "metadata.h"
+#include "keyboard_metadata.h"
 #include "tusb.h"
 #include "xinput.h"
 

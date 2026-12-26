@@ -2,6 +2,3 @@
 .vscode/
 platformio.ini
 __pycache__/
-
-# Metadata header file
-include/metadata.h

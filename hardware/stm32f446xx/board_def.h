@@ -24,7 +24,7 @@
 #define ADC_NUM_SAMPLE_CYCLES ADC_SAMPLETIME_3CYCLES
 #endif
 
-// ADC resolution in bits, set by `scripts/make.py`
+// ADC resolution in bits, set by `scripts/codegen.py`
 #if ADC_RESOLUTION == 12
 #define ADC_RESOLUTION_HAL ADC_RESOLUTION_12B
 #elif ADC_RESOLUTION == 10

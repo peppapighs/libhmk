@@ -31,6 +31,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "keyboard_config.h"
+
 #if defined(__has_include)
 #if __has_include("config.h")
 // Include additional configuration if available

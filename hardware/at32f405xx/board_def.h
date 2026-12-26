@@ -24,7 +24,7 @@
 #define ADC_NUM_SAMPLE_CYCLES ADC_SAMPLETIME_7_5
 #endif
 
-// ADC resolution in bits, set by `scripts/make.py`
+// ADC resolution in bits, set by `scripts/codegen.py`
 #if ADC_RESOLUTION != 12
 #error "Unsupported ADC resolution"
 #endif

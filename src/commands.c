@@ -17,9 +17,9 @@
 
 #include "advanced_keys.h"
 #include "hardware/hardware.h"
+#include "keyboard_metadata.h"
 #include "layout.h"
 #include "matrix.h"
-#include "metadata.h"
 #include "tusb.h"
 
 // Helper macro to verify command parameters

@@ -1,0 +1,631 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "KeyboardAnalog": {
+      "additionalProperties": false,
+      "properties": {
+        "adc_resolution": {
+          "description": "ADC resolution in bits. A higher value means higher accuracy but slower matrix scans. Default to the maximum resolution supported by the driver.",
+          "type": "integer"
+        },
+        "invert_adc": {
+          "default": false,
+          "description": "Set to true if the ADC value is inversely proportional to the travel distance of the keys",
+          "type": "boolean"
+        },
+        "mux": {
+          "$ref": "#/$defs/KeyboardAnalogMux",
+          "description": "Omit it if every key is connected directly to an ADC pin"
+        },
+        "inputs": {
+          "additionalProperties": false,
+          "description": "Mapping from ADC pins to the key that is connected directly to the pin, or to the list of keys for each input channel of the multiplexer that is connected to the pin. Keys are numbered from 1. Use 0 for the input channels that are not connected.",
+          "minProperties": 1,
+          "patternProperties": {
+            "^[A-Z][0-9]{1,2}$": {
+              "oneOf": [
+                {
+                  "maximum": 256,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "items": {
+                    "maximum": 256,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "power": {
+          "$ref": "#/$defs/KeyboardAnalogPower",
+          "description": "Omit it if the sensors are always powered"
+        },
+        "filter": {
+          "$ref": "#/$defs/KeyboardAnalogFilter"
+        }
+      },
+      "required": [
+        "inputs"
+      ],
+      "title": "KeyboardAnalog",
+      "type": "object"
+    },
+    "KeyboardAnalogFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "num_readings": {
+          "description": "Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `include/hardware/analog_api.h`.",
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ema_alpha_exponent": {
+          "description": "Higher values result in smoother but slower changes in the filtered ADC values. See `MATRIX_EMA_ALPHA_EXPONENT` in `include/matrix.h`.",
+          "maximum": 8,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "title": "KeyboardAnalogFilter",
+      "type": "object"
+    },
+    "KeyboardAnalogMux": {
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "description": "GPIO pins for the multiplexer select lines, starting from the least significant bit",
+          "items": {
+            "pattern": "^[A-Z][0-9]{1,2}$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        "settle_time_us": {
+          "description": "Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `include/hardware/analog_api.h`.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "select"
+      ],
+      "title": "KeyboardAnalogMux",
+      "type": "object"
+    },
+    "KeyboardAnalogPower": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/KeyboardAnalogPowerMode",
+          "default": "cycle",
+          "description": "`always_on` to keep all the groups powered, or `cycle` to only power the group being read"
+        },
+        "active_high": {
+          "default": false,
+          "description": "Set to true if high means the sensors are powered",
+          "type": "boolean"
+        },
+        "settle_time_us": {
+          "description": "Delay in microseconds to allow the sensors to settle after powering them on",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "stagger_time_us": {
+          "default": 20,
+          "description": "Delay in microseconds between powering on each group. Only used in `always_on` mode with more than one group.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "suspend": {
+          "$ref": "#/$defs/KeyboardAnalogPowerSuspend",
+          "default": "poll",
+          "description": "What to do while the host is suspended. `keep_on` to keep scanning the keys, `power_off` to power off the sensors, or `poll` to power on the sensors every `poll_interval_ms` to scan the keys once. The keyboard cannot wake up the host with `power_off`."
+        },
+        "poll_interval_ms": {
+          "default": 50,
+          "description": "Interval in milliseconds between scans while the host is suspended. Only used if `suspend` is `poll`. Not related to the USB polling rate.",
+          "maximum": 60000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "groups": {
+          "additionalProperties": false,
+          "description": "Mapping from GPIO pins that power the sensors to the ADC pins of the sensors that they power",
+          "minProperties": 1,
+          "patternProperties": {
+            "^[A-Z][0-9]{1,2}$": {
+              "items": {
+                "pattern": "^[A-Z][0-9]{1,2}$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "settle_time_us",
+        "groups"
+      ],
+      "title": "KeyboardAnalogPower",
+      "type": "object"
+    },
+    "KeyboardAnalogPowerMode": {
+      "enum": [
+        "always_on",
+        "cycle"
+      ],
+      "title": "KeyboardAnalogPowerMode",
+      "type": "string"
+    },
+    "KeyboardAnalogPowerSuspend": {
+      "enum": [
+        "keep_on",
+        "power_off",
+        "poll"
+      ],
+      "title": "KeyboardAnalogPowerSuspend",
+      "type": "string"
+    },
+    "KeyboardCalibration": {
+      "additionalProperties": false,
+      "properties": {
+        "rest_value": {
+          "description": "ADC value when the keys are fully released. See `initial_rest_value` in `include/eeconfig.h`.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bottom_out_threshold": {
+          "description": "Minimum change in ADC values for the keys to be considered bottom-out. See `initial_bottom_out_threshold` in `include/eeconfig.h`.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rest_value",
+        "bottom_out_threshold"
+      ],
+      "title": "KeyboardCalibration",
+      "type": "object"
+    },
+    "KeyboardDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "calibration": {
+          "$ref": "#/$defs/KeyboardCalibration"
+        },
+        "actuation_point": {
+          "description": "Default to `DEFAULT_ACTUATION_POINT` in `include/eeconfig.h`",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "keymap": {
+          "description": "Keymap for all profiles. Each layer is a list of strings, one for each keyboard row, that contain space-separated keycodes. The keycodes are in the order of the key numbers. See `include/keycodes.h` for the keycodes. The layers at the end can be omitted if they are empty.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "keymaps": {
+          "description": "Keymap for each profile, in the same format as `keymap`. Use either `keymap` or `keymaps`.",
+          "items": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "calibration"
+      ],
+      "title": "KeyboardDefaults",
+      "type": "object"
+    },
+    "KeyboardHardware": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "description": "Keyboard driver name. See `DRIVERS` in `scripts/drivers.py`.",
+          "enum": [
+            "stm32f446xx",
+            "at32f405xb",
+            "at32f405xc"
+          ],
+          "type": "string"
+        },
+        "hse_value": {
+          "description": "High-speed external oscillator value in Hz. It can be omitted if the driver only supports one value.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver"
+      ],
+      "title": "KeyboardHardware",
+      "type": "object"
+    },
+    "KeyboardLayout": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "additionalProperties": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ]
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "default": {},
+          "description": "Mapping from layout option names to their choices. Use `[false, true]` for a toggle option.",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "type": "object"
+        },
+        "rows": {
+          "description": "How the keyboard should be rendered in the web configurator",
+          "items": {
+            "items": {
+              "$ref": "#/$defs/KeyboardLayoutKey"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "title": "KeyboardLayout",
+      "type": "object"
+    },
+    "KeyboardLayoutKey": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "Key number, starting from 1",
+          "maximum": 256,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "w": {
+          "description": "Width. Default to 1.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "h": {
+          "description": "Height. Default to 1.",
+          "minimum": 1,
+          "type": "number"
+        },
+        "x": {
+          "description": "Horizontal offset from the previous key",
+          "type": "number"
+        },
+        "y": {
+          "description": "Vertical offset from the row",
+          "type": "number"
+        },
+        "when": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "Only show the key when the layout option has this choice, such as `{ \"Split Backspace\": true }`",
+          "maxProperties": 1,
+          "minProperties": 1,
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "KeyboardLayoutKey",
+      "type": "object"
+    },
+    "KeyboardLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "num_profiles": {
+          "default": 4,
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "num_layers": {
+          "default": 4,
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "num_advanced_keys": {
+          "default": 32,
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "num_dynamic_keystroke_max_bindings": {
+          "default": 4,
+          "description": "Maximum number of Dynamic Keystroke bindings per key",
+          "maximum": 64,
+          "minimum": 4,
+          "type": "integer"
+        },
+        "num_macro_nodes": {
+          "default": 128,
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "title": "KeyboardLimits",
+      "type": "object"
+    },
+    "KeyboardStorageMCUFlash": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "mcu_flash",
+          "type": "string"
+        },
+        "wear_leveling": {
+          "$ref": "#/$defs/KeyboardWearLeveling",
+          "description": "Changing these options may reset the persistent configuration"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "KeyboardStorageMCUFlash",
+      "type": "object"
+    },
+    "KeyboardStorageSPI": {
+      "additionalProperties": false,
+      "properties": {
+        "cs": {
+          "description": "It can be any GPIO pin",
+          "pattern": "^[A-Z][0-9]{1,2}$",
+          "type": "string"
+        },
+        "sck": {
+          "description": "`sck`, `miso` and `mosi` must belong to the same SPI peripheral. See `scripts/drivers.py` for the supported pins.",
+          "pattern": "^[A-Z][0-9]{1,2}$",
+          "type": "string"
+        },
+        "miso": {
+          "pattern": "^[A-Z][0-9]{1,2}$",
+          "type": "string"
+        },
+        "mosi": {
+          "pattern": "^[A-Z][0-9]{1,2}$",
+          "type": "string"
+        },
+        "max_frequency": {
+          "default": 27000000,
+          "description": "Maximum SPI clock frequency in Hz supported by the SPI flash",
+          "minimum": 1000000,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cs",
+        "sck",
+        "miso",
+        "mosi"
+      ],
+      "title": "KeyboardStorageSPI",
+      "type": "object"
+    },
+    "KeyboardStorageSPIFlash": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "spi_flash",
+          "type": "string"
+        },
+        "spi": {
+          "$ref": "#/$defs/KeyboardStorageSPI"
+        },
+        "size": {
+          "description": "Size of the SPI flash in bytes. It must have 4KB sectors, 256-byte pages, and 3-byte addresses.",
+          "exclusiveMinimum": 0,
+          "maximum": 16777216,
+          "multipleOf": 4096,
+          "type": "integer"
+        },
+        "jedec_ids": {
+          "description": "JEDEC IDs of the SPI flash chips that can be used with this keyboard. Each chip must have at least `size` bytes.",
+          "items": {
+            "pattern": "^0x[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "wear_leveling": {
+          "$ref": "#/$defs/KeyboardWearLeveling",
+          "description": "Changing these options may reset the persistent configuration"
+        }
+      },
+      "required": [
+        "type",
+        "spi",
+        "size",
+        "jedec_ids"
+      ],
+      "title": "KeyboardStorageSPIFlash",
+      "type": "object"
+    },
+    "KeyboardUSB": {
+      "additionalProperties": false,
+      "properties": {
+        "vid": {
+          "description": "USB Vendor ID",
+          "pattern": "^0x[0-9A-Fa-f]{4}$",
+          "type": "string"
+        },
+        "pid": {
+          "description": "USB Product ID",
+          "pattern": "^0x[0-9A-Fa-f]{4}$",
+          "type": "string"
+        },
+        "port": {
+          "$ref": "#/$defs/KeyboardUSBPort",
+          "description": "USB port of the MCU. `fs` for full speed, or `hs` for high speed."
+        }
+      },
+      "required": [
+        "vid",
+        "pid",
+        "port"
+      ],
+      "title": "KeyboardUSB",
+      "type": "object"
+    },
+    "KeyboardUSBPort": {
+      "enum": [
+        "fs",
+        "hs"
+      ],
+      "title": "KeyboardUSBPort",
+      "type": "string"
+    },
+    "KeyboardWearLeveling": {
+      "additionalProperties": false,
+      "properties": {
+        "virtual_size": {
+          "default": 8192,
+          "description": "Size of the virtual persistent storage in bytes. There must be enough RAM of this size to hold the entire virtual storage.",
+          "maximum": 16384,
+          "minimum": 4,
+          "multipleOf": 4,
+          "type": "integer"
+        },
+        "write_log_size": {
+          "default": 65536,
+          "description": "Size of the write log in bytes",
+          "maximum": 65536,
+          "minimum": 4,
+          "multipleOf": 4,
+          "type": "integer"
+        },
+        "dual_bank": {
+          "description": "Set to true to keep the previous data in another bank, in case the power is lost while writing. It uses twice the flash space. Default to true for the SPI flash, and false for the MCU flash.",
+          "type": "boolean"
+        }
+      },
+      "title": "KeyboardWearLeveling",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Path to the JSON Schema, used by the editors",
+      "type": "string"
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "manufacturer": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "maintainer": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "usb": {
+      "$ref": "#/$defs/KeyboardUSB"
+    },
+    "hardware": {
+      "$ref": "#/$defs/KeyboardHardware"
+    },
+    "analog": {
+      "$ref": "#/$defs/KeyboardAnalog"
+    },
+    "storage": {
+      "description": "Where the persistent configuration is stored. Default to the MCU flash.",
+      "discriminator": {
+        "mapping": {
+          "mcu_flash": "#/$defs/KeyboardStorageMCUFlash",
+          "spi_flash": "#/$defs/KeyboardStorageSPIFlash"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/KeyboardStorageMCUFlash"
+        },
+        {
+          "$ref": "#/$defs/KeyboardStorageSPIFlash"
+        }
+      ]
+    },
+    "layout": {
+      "$ref": "#/$defs/KeyboardLayout"
+    },
+    "defaults": {
+      "$ref": "#/$defs/KeyboardDefaults",
+      "description": "Default values that can be changed later without reflashing the firmware"
+    },
+    "limits": {
+      "$ref": "#/$defs/KeyboardLimits",
+      "description": "Higher values require a larger `virtual_size` in `storage.wear_leveling`"
+    }
+  },
+  "required": [
+    "name",
+    "manufacturer",
+    "maintainer",
+    "usb",
+    "hardware",
+    "analog",
+    "layout",
+    "defaults"
+  ],
+  "title": "Keyboard",
+  "type": "object"
+}

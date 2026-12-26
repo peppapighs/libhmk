@@ -11,9 +11,11 @@
 # You should have received a copy of the GNU General Public License along with
 # this program. If not, see <https://www.gnu.org/licenses/>.
 
-
 from dataclasses import dataclass, field
 from typing import Callable
+
+# PlatformIO dependency for TinyUSB
+TINYUSB_DEPENDENCY = "https://github.com/hathach/tinyusb.git#0.20.0"
 
 
 @dataclass
@@ -26,6 +28,16 @@ class PlatformIO:
     framework: str
     # PlatformIO platform identifier
     platform: str
+
+    # Get the options of the PlatformIO environments that use this driver
+    def get_env_options(self):
+        return {
+            "board": self.board,
+            "board_build.ldscript": f"linker/{self.ldscript}",
+            "framework": self.framework,
+            "lib_deps": TINYUSB_DEPENDENCY,
+            "platform": self.platform,
+        }
 
 
 @dataclass
@@ -54,6 +66,17 @@ class UniformSectors:
     size: int
     # Number of flash sectors
     num_sectors: int
+
+
+@dataclass
+class FlashBanks:
+    # First sector and address of the first bank, relative to the start of the flash
+    base_sector: int
+    base_address: int
+    # Number of sectors in each bank
+    num_sectors: int
+    # Size of each bank
+    size: int
 
 
 @dataclass
@@ -102,27 +125,52 @@ class Flash:
             required_size -= self.get_sector_size(sector)
         return sector
 
+    # Get the banks at the end of the flash that each have at least the required size
+    def get_banks(self, required_size: int, dual_bank: bool):
+        base_sector = self.get_base_sector(required_size)
+        num_sectors = self.get_num_sectors() - base_sector
+        size = self.get_flash_size() - self.get_sector_address(base_sector)
+        if dual_bank:
+            sizes = [self.get_sector_size(i) for i in range(self.get_num_sectors())]
+            # Both banks must have the same sector sizes.
+            if sizes[-2 * num_sectors : -num_sectors] != sizes[-num_sectors:]:
+                raise ValueError(
+                    "Expected flash to fit two banks of the same sector sizes"
+                )
+            base_sector -= num_sectors
+        return FlashBanks(
+            base_sector=base_sector,
+            base_address=self.get_sector_address(base_sector),
+            num_sectors=num_sectors,
+            size=size,
+        )
+
+
+# Sector size of the SPI flash in bytes
+SPI_FLASH_SECTOR_SIZE = 4096
+
+
+# Get the description of an SPI flash from its size
+def spi_flash(size: int):
+    return Flash(
+        sector_sizes=UniformSectors(
+            size=SPI_FLASH_SECTOR_SIZE,
+            num_sectors=size // SPI_FLASH_SECTOR_SIZE,
+        ),
+        empty_value=0xFFFFFFFF,
+    )
+
 
 @dataclass
 class ADC:
-    # Maxmimum ADC resolution supported by the MCU
-    max_resolution: int
+    # ADC resolutions supported by the analog driver
+    resolutions: list[int]
     # ADC input pin names, in the same order as the ADC channels
     input_pins: list[str]
+    # Maximum delay in microseconds supported by the timer of the analog driver
+    max_delay: int
     # Whether the analog driver supports sensor power groups
     supports_power_groups: bool = False
-
-    # Convert a list of ADC input channels or GPIO pin names to a list of ADC input channels
-    def to_adc_inputs(self, channels_or_pins: list[str | int]):
-        channels: list[int] = []
-        for x in channels_or_pins:
-            match x:
-                case str():
-                    channels.append(self.input_pins.index(x))
-                case int():
-                    assert x < len(self.input_pins)
-                    channels.append(x)
-        return channels
 
 
 @dataclass
@@ -139,10 +187,27 @@ class Metadata:
     flash: Flash
     ram_size: int
     adc: ADC
+    # High-speed external oscillator values in Hz supported by the board driver. If there is only one, `hse_value` can be omitted in `keyboard.json`.
+    hse_values: list[int] | range
+    # GPIO ports whose clocks are enabled by the hardware drivers
+    gpio_ports: str
     # Convert a list of GPIO pin names to a tuple of (GPIO port names, GPIO pin numbers)
     to_gpio_array: Callable[[list[str]], tuple[list[str], list[str]]]
     # Mapping from SPI peripheral numbers to their pins. Empty if the SPI driver is not implemented.
     spi: dict[int, SPI] = field(default_factory=dict)
+    # Mapping from USB ports in `keyboard.json` to the GPIO pins that the board driver configures for them
+    usb_pins: dict[str, list[str]] = field(default_factory=dict)
+
+    # Whether the GPIO pin exists, and can be used by the hardware drivers
+    def is_gpio_pin(self, pin: str):
+        return pin[0] in self.gpio_ports and pin[1:] in map(str, range(16))
+
+    # Get the SPI peripheral number that is connected to the pins, or `None` if there is no such peripheral
+    def get_spi_peripheral(self, sck: str, miso: str, mosi: str):
+        for number, spi in self.spi.items():
+            if sck in spi.sck and miso in spi.miso and mosi in spi.mosi:
+                return number
+        return None
 
 
 @dataclass
@@ -184,7 +249,7 @@ STM32F446XX = Driver(
         ),
         ram_size=128 * 1024,
         adc=ADC(
-            max_resolution=12,
+            resolutions=[6, 8, 10, 12],
             input_pins=[
                 "A0",
                 "A1",
@@ -203,11 +268,16 @@ STM32F446XX = Driver(
                 "C4",
                 "C5",
             ],
+            # 16-bit timer at 180MHz
+            max_delay=364,
         ),
+        hse_values=range(4000000, 26000001, 1000000),
+        gpio_ports="ABC",
         to_gpio_array=lambda pins: (
             [f"GPIO{pin[0]}" for pin in pins],
             [f"GPIO_PIN_{pin[1:]}" for pin in pins],
         ),
+        usb_pins={"fs": ["A11", "A12"], "hs": ["B14", "B15"]},
     ),
 )
 
@@ -236,7 +306,7 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
             ),
             ram_size=ram_size,
             adc=ADC(
-                max_resolution=12,
+                resolutions=[12],
                 input_pins=[
                     "A0",
                     "A1",
@@ -256,7 +326,11 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
                     "C5",
                 ],
                 supports_power_groups=True,
+                # 16-bit timer at 2MHz
+                max_delay=32767,
             ),
+            hse_values=[12000000],
+            gpio_ports="ABCDF",
             to_gpio_array=lambda pins: (
                 [f"GPIO{pin[0]}" for pin in pins],
                 [f"GPIO_PINS_{pin[1:]}" for pin in pins],
@@ -281,3 +355,18 @@ AT32F405XC = at32f405xx_driver(
     sector_size=2048,
     ram_size=102 * 1024,
 )
+
+DRIVERS = {
+    "stm32f446xx": STM32F446XX,
+    "at32f405xb": AT32F405XB,
+    "at32f405xc": AT32F405XC,
+}
+
+
+# Get the driver from its name in `keyboard.json`
+def get_driver(name: str):
+    if name not in DRIVERS:
+        raise ValueError(
+            f"Unsupported driver: {name}. Expected one of {', '.join(DRIVERS)}"
+        )
+    return DRIVERS[name]

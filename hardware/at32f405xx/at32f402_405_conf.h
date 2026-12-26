@@ -15,7 +15,10 @@
 
 #pragma once
 
-#include "common.h"
+#include <stdint.h>
+
+// We do not include `common.h` here. Otherwise, the vendor library is recompiled
+// every time `keyboard.json` changes.
 
 //--------------------------------------------------------------------+
 // Crystal Configuration

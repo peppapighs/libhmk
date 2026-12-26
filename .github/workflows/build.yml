@@ -43,6 +43,17 @@ jobs:
       - name: Checkout libhmk
         uses: actions/checkout@v6
 
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check Keyboards
+        run: python scripts/check.py
+
       - name: Generate Matrix
         id: define-matrix
         run: |
