@@ -13,7 +13,7 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "sensor_power.h"
+#include "matrix/sensor_power.h"
 
 #include "hardware/hardware.h"
 #include "tusb.h"

@@ -13,13 +13,13 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "commands.h"
+#include "commands/commands.h"
 
-#include "advanced_keys.h"
 #include "hardware/hardware.h"
 #include "keyboard_metadata.h"
-#include "layout.h"
-#include "matrix.h"
+#include "layout/advanced_keys.h"
+#include "layout/layout.h"
+#include "matrix/matrix.h"
 #include "tusb.h"
 
 // Helper macro to verify command parameters

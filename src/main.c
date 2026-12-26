@@ -13,19 +13,19 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "advanced_keys.h"
-#include "commands.h"
-#include "crc32.h"
-#include "deferred_actions.h"
-#include "eeconfig.h"
+#include "commands/commands.h"
+#include "hardware/crc32.h"
 #include "hardware/hardware.h"
-#include "hid.h"
-#include "layout.h"
-#include "matrix.h"
-#include "sensor_power.h"
+#include "layout/advanced_keys.h"
+#include "layout/deferred_actions.h"
+#include "layout/layout.h"
+#include "matrix/matrix.h"
+#include "matrix/sensor_power.h"
+#include "storage/eeconfig.h"
+#include "storage/wear_leveling.h"
 #include "tusb.h"
-#include "wear_leveling.h"
-#include "xinput.h"
+#include "usb/hid.h"
+#include "usb/xinput.h"
 
 int main(void) {
   // Initialize the hardware

@@ -364,9 +364,9 @@ def get_build_flags(kb_json: Keyboard, driver: Driver):
 
 # Get the source filter, which excludes the drivers that are not used
 def get_src_filter(kb_json: Keyboard, driver: Driver):
-    src_filter = ["+<*>", "-<hardware/>", f"+<hardware/{driver.family}/>"]
+    src_filter = ["+<*>", "-<hardware/*/>", f"+<hardware/{driver.family}/>"]
     if isinstance(kb_json.storage, KeyboardStorageSPIFlash):
-        src_filter += ["-<flash.c>", f"-<hardware/{driver.family}/flash.c>"]
+        src_filter += ["-<hardware/flash.c>", f"-<hardware/{driver.family}/flash.c>"]
     else:
-        src_filter += ["-<spi_flash.c>", f"-<hardware/{driver.family}/spi.c>"]
+        src_filter += ["-<hardware/spi_flash.c>", f"-<hardware/{driver.family}/spi.c>"]
     return src_filter

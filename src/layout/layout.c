@@ -13,17 +13,17 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "layout.h"
+#include "layout/layout.h"
 
-#include "advanced_keys.h"
-#include "deferred_actions.h"
-#include "eeconfig.h"
 #include "hardware/hardware.h"
-#include "hid.h"
 #include "keycodes.h"
+#include "layout/advanced_keys.h"
+#include "layout/deferred_actions.h"
 #include "lib/bitmap.h"
-#include "matrix.h"
-#include "xinput.h"
+#include "matrix/matrix.h"
+#include "storage/eeconfig.h"
+#include "usb/hid.h"
+#include "usb/xinput.h"
 
 // Layer mask. Each bit represents whether a layer is active or not.
 static uint16_t layer_mask;

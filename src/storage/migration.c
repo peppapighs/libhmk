@@ -13,10 +13,10 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "migration.h"
+#include "storage/migration.h"
 
-#include "eeconfig.h"
-#include "wear_leveling.h"
+#include "storage/eeconfig.h"
+#include "storage/wear_leveling.h"
 
 #define MIGRATION_V1_0_GLOBAL_CONFIG_SIZE 12
 #define MIGRATION_V1_0_ADVANCED_KEY_SIZE 12

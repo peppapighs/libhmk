@@ -81,9 +81,9 @@ env.Append(
     # We prioritize including generated, driver, and keyboard headers.
     CPPPATH=[
         generated_dir,
-        os.path.join("$PROJECT_DIR", "hardware", driver.family),
+        os.path.join("$PROJECT_SRC_DIR", "hardware", driver.family),
         os.path.join("$PROJECT_DIR", "keyboards", "$PIOENV"),
-        "$PROJECT_INCLUDE_DIR",
+        "$PROJECT_SRC_DIR",
     ],
     SRC_FILTER=codegen.get_src_filter(kb_json, driver),
 )

@@ -13,13 +13,13 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "usb_descriptors.h"
+#include "usb/usb_descriptors.h"
 
-#include "eeconfig.h"
 #include "hardware/hardware.h"
 #include "keyboard_metadata.h"
+#include "storage/eeconfig.h"
 #include "tusb.h"
-#include "xinput.h"
+#include "usb/xinput.h"
 
 // Device descriptor
 static const tusb_desc_device_t desc_device = {

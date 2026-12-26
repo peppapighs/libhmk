@@ -7,10 +7,7 @@ on:
     paths:
       - "setup.py"
       - "requirements.txt"
-      - "hardware/**"
-      - "include/**"
       - "keyboards/**"
-      - "linker/**"
       - "scripts/**"
       - "src/**"
       - ".github/workflows/build.yml"
@@ -20,10 +17,7 @@ on:
     paths:
       - "setup.py"
       - "requirements.txt"
-      - "hardware/**"
-      - "include/**"
       - "keyboards/**"
-      - "linker/**"
       - "scripts/**"
       - "src/**"
       - ".github/workflows/build.yml"

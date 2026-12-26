@@ -13,10 +13,10 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "eeconfig.h"
+#include "storage/eeconfig.h"
 
 #include "keycodes.h"
-#include "migration.h"
+#include "storage/migration.h"
 
 const eeconfig_t *eeconfig;
 

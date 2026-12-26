@@ -16,7 +16,7 @@
 #include "hardware/hardware.h"
 
 #include "at32f402_405.h"
-#include "sensor_power.h"
+#include "matrix/sensor_power.h"
 #include "tusb.h"
 
 /**

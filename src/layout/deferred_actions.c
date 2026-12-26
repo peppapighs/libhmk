@@ -13,10 +13,10 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "deferred_actions.h"
+#include "layout/deferred_actions.h"
 
-#include "eeconfig.h"
-#include "layout.h"
+#include "layout/layout.h"
+#include "storage/eeconfig.h"
 
 // Lock for the deferred action queue
 static bool queue_lock;

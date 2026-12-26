@@ -79,7 +79,7 @@ class KeyboardAnalogMux(KeyboardModel):
     settle_time_us: int | None = Field(
         default=None,
         ge=0,
-        description="Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `include/hardware/analog_api.h`.",
+        description="Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `src/hardware/analog_api.h`.",
     )
 
 
@@ -139,13 +139,13 @@ class KeyboardAnalogFilter(KeyboardModel):
         default=None,
         ge=1,
         le=255,
-        description="Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `include/hardware/analog_api.h`.",
+        description="Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `src/hardware/analog_api.h`.",
     )
     ema_alpha_exponent: int | None = Field(
         default=None,
         ge=0,
         le=8,
-        description="Higher values result in smoother but slower changes in the filtered ADC values. See `MATRIX_EMA_ALPHA_EXPONENT` in `include/matrix.h`.",
+        description="Higher values result in smoother but slower changes in the filtered ADC values. See `MATRIX_EMA_ALPHA_EXPONENT` in `src/matrix/matrix.h`.",
     )
 
 
@@ -288,11 +288,11 @@ class KeyboardLayout(KeyboardModel):
 class KeyboardCalibration(KeyboardModel):
     rest_value: int = Field(
         ge=0,
-        description="ADC value when the keys are fully released. See `initial_rest_value` in `include/eeconfig.h`.",
+        description="ADC value when the keys are fully released. See `initial_rest_value` in `src/storage/eeconfig.h`.",
     )
     bottom_out_threshold: int = Field(
         ge=0,
-        description="Minimum change in ADC values for the keys to be considered bottom-out. See `initial_bottom_out_threshold` in `include/eeconfig.h`.",
+        description="Minimum change in ADC values for the keys to be considered bottom-out. See `initial_bottom_out_threshold` in `src/storage/eeconfig.h`.",
     )
 
 
@@ -308,11 +308,11 @@ class KeyboardDefaults(KeyboardModel):
         default=None,
         ge=0,
         le=255,
-        description="Default to `DEFAULT_ACTUATION_POINT` in `include/eeconfig.h`",
+        description="Default to `DEFAULT_ACTUATION_POINT` in `src/storage/eeconfig.h`",
     )
     keymap: Keymap | None = Field(
         default=None,
-        description="Keymap for all profiles. Each layer is a list of strings, one for each keyboard row, that contain space-separated keycodes. The keycodes are in the order of the key numbers. See `include/keycodes.h` for the keycodes. The layers at the end can be omitted if they are empty.",
+        description="Keymap for all profiles. Each layer is a list of strings, one for each keyboard row, that contain space-separated keycodes. The keycodes are in the order of the key numbers. See `src/keycodes.h` for the keycodes. The layers at the end can be omitted if they are empty.",
     )
     keymaps: list[Keymap] | None = Field(
         default=None,
@@ -409,9 +409,7 @@ class Keyboard(KeyboardModel):
 # Get the keycodes that can be used in the default keymaps, excluding `MO()` and `PF()`
 @cache
 def get_keycodes():
-    with open(
-        os.path.join(ROOT_DIR, "include", "keycodes.h"), "r", encoding="utf-8"
-    ) as f:
+    with open(os.path.join(ROOT_DIR, "src", "keycodes.h"), "r", encoding="utf-8") as f:
         keycodes = re.findall(r"^  (\w+) = \w+,", f.read(), re.MULTILINE)
     return [x for x in keycodes if not re.fullmatch(r"SP_(MO|PF)_(MIN|MAX)", x)]
 

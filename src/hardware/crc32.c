@@ -13,7 +13,7 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "crc32.h"
+#include "hardware/crc32.h"
 
 // zlib's CRC32 polynomial
 #define CRC32_POLY 0xEDB88320

@@ -16,8 +16,8 @@
 #pragma once
 
 #include "common.h"
-#include "eeconfig.h"
-#include "usb_descriptors.h"
+#include "storage/eeconfig.h"
+#include "usb/usb_descriptors.h"
 
 //--------------------------------------------------------------------+
 // Commands

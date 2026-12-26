@@ -13,14 +13,14 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "advanced_keys.h"
+#include "layout/advanced_keys.h"
 
-#include "deferred_actions.h"
-#include "eeconfig.h"
 #include "hardware/hardware.h"
 #include "keycodes.h"
-#include "layout.h"
-#include "matrix.h"
+#include "layout/deferred_actions.h"
+#include "layout/layout.h"
+#include "matrix/matrix.h"
+#include "storage/eeconfig.h"
 
 static advanced_key_state_t ak_states[NUM_ADVANCED_KEYS];
 

@@ -33,7 +33,7 @@ class PlatformIO:
     def get_env_options(self):
         return {
             "board": self.board,
-            "board_build.ldscript": f"linker/{self.ldscript}",
+            "board_build.ldscript": f"src/hardware/{self.ldscript}",
             "framework": self.framework,
             "lib_deps": TINYUSB_DEPENDENCY,
             "platform": self.platform,
@@ -222,7 +222,7 @@ STM32F446XX = Driver(
     family="stm32f446xx",
     platformio=PlatformIO(
         board="genericSTM32F446RE",
-        ldscript="stm32f446retx.ld",
+        ldscript="stm32f446xx/stm32f446retx.ld",
         framework="stm32cube",
         platform="ststm32",
     ),
@@ -287,7 +287,7 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
         family="at32f405xx",
         platformio=PlatformIO(
             board=board,
-            ldscript="at32f405xx.ld",
+            ldscript="at32f405xx/at32f405xx.ld",
             framework="at32firmlib",
             platform="https://github.com/ArteryTek/platform-arterytekat32.git",
         ),

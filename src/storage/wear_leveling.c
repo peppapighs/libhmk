@@ -13,9 +13,9 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "wear_leveling.h"
+#include "storage/wear_leveling.h"
 
-#include "crc32.h"
+#include "hardware/crc32.h"
 #include "hardware/hardware.h"
 
 typedef enum {

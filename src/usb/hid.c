@@ -13,14 +13,14 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "hid.h"
+#include "usb/hid.h"
 
-#include "commands.h"
+#include "commands/commands.h"
 #include "hardware/hardware.h"
 #include "keycodes.h"
-#include "matrix.h"
+#include "matrix/matrix.h"
 #include "tusb.h"
-#include "usb_descriptors.h"
+#include "usb/usb_descriptors.h"
 
 // Track how many keys are currently in the 6KRO part of the report
 static uint8_t num_6kro_keys;

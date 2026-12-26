@@ -13,12 +13,12 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "matrix.h"
+#include "matrix/matrix.h"
 
-#include "distance.h"
-#include "eeconfig.h"
 #include "hardware/hardware.h"
 #include "lib/bitmap.h"
+#include "matrix/distance.h"
+#include "storage/eeconfig.h"
 
 #define FILTER_FRACTION_BITS 12
 #define FILTER_ONE (1 << FILTER_FRACTION_BITS)

@@ -13,7 +13,7 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "crc32.h"
+#include "hardware/crc32.h"
 
 #include "hardware/hardware.h"
 #include "stm32f4xx_hal.h"

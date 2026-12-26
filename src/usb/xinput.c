@@ -13,15 +13,15 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "xinput.h"
+#include "usb/xinput.h"
 
 #include "device/usbd_pvt.h"
-#include "eeconfig.h"
 #include "lib/bitmap.h"
 #include "lib/usqrt.h"
-#include "matrix.h"
+#include "matrix/matrix.h"
+#include "storage/eeconfig.h"
 #include "tusb.h"
-#include "usb_descriptors.h"
+#include "usb/usb_descriptors.h"
 
 /**
  * @brief Convert square joystick coordinates to circular coordinates

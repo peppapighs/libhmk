@@ -16,7 +16,7 @@
 #pragma once
 
 #include "common.h"
-#include "wear_leveling.h"
+#include "storage/wear_leveling.h"
 
 //--------------------------------------------------------------------+
 // Keyboard Persistent Configuration
