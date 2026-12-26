@@ -16,6 +16,7 @@
 #include "layout/deferred_actions.h"
 
 #include "layout/layout.h"
+#include "lib/macros.h"
 #include "storage/eeconfig.h"
 
 // Lock for the deferred action queue

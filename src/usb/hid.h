@@ -75,3 +75,12 @@ void hid_keycode_remove(uint8_t keycode);
  * @return None
  */
 void hid_send_reports(void);
+
+/**
+ * @brief Find the next available report and send it
+ *
+ * @param starting_report_id The report ID to start searching from
+ *
+ * @return None
+ */
+void hid_send_hid_report(uint8_t starting_report_id);

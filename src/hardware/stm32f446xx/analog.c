@@ -15,6 +15,7 @@
 
 #include "hardware/hardware.h"
 
+#include "lib/macros.h"
 #include "stm32f4xx_hal.h"
 
 #if ADC_NUM_POWER_GROUPS > 0

@@ -16,6 +16,7 @@
 #include "hardware/hardware.h"
 
 #include "at32f402_405.h"
+#include "lib/macros.h"
 
 // Get the peripheral and its clock from the peripheral number
 #define SPI_CONCAT_(a, b, c) a##b##c

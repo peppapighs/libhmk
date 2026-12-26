@@ -15,6 +15,7 @@
 
 #include "storage/migration.h"
 
+#include "lib/macros.h"
 #include "storage/eeconfig.h"
 #include "storage/wear_leveling.h"
 

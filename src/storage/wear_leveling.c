@@ -17,6 +17,7 @@
 
 #include "hardware/crc32.h"
 #include "hardware/hardware.h"
+#include "lib/macros.h"
 
 typedef enum {
   WL_STATUS_FAILED = 0,

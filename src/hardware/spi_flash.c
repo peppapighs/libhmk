@@ -15,6 +15,8 @@
 
 #include "hardware/hardware.h"
 
+#include "lib/macros.h"
+
 // Size of an SPI flash page in bytes
 #define SPI_FLASH_PAGE_SIZE 256
 // Maximum time in milliseconds to wait for the SPI flash. It must be longer

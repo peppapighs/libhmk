@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "common.h"
+#include <stdint.h>
 
 //--------------------------------------------------------------------+
 // Fast Integer Square Root

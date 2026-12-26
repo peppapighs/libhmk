@@ -15,8 +15,6 @@
 
 #pragma once
 
-#include "common.h"
-
 typedef enum {
   KC_NO = 0x00,
   KC_TRANSPARENT = 0x01,
@@ -312,9 +310,6 @@ typedef enum {
   PF_SWAP = SP_PROFILE_SWAP,
   PF_NEXT = SP_PROFILE_NEXT,
 } keycode_t;
-
-// Map keycodes to their corresponding HID codes
-extern const uint16_t keycode_to_hid[];
 
 //--------------------------------------------------------------------+
 // Keycode Macros

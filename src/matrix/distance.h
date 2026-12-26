@@ -16,6 +16,7 @@
 #pragma once
 
 #include "common.h"
+#include "lib/macros.h"
 
 //--------------------------------------------------------------------+
 // Distance Lookup Table

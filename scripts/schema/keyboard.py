@@ -288,11 +288,11 @@ class KeyboardLayout(KeyboardModel):
 class KeyboardCalibration(KeyboardModel):
     rest_value: int = Field(
         ge=0,
-        description="ADC value when the keys are fully released. See `initial_rest_value` in `src/storage/eeconfig.h`.",
+        description="ADC value when the keys are fully released. See `initial_rest_value` in `src/storage/eeconfig_types.h`.",
     )
     bottom_out_threshold: int = Field(
         ge=0,
-        description="Minimum change in ADC values for the keys to be considered bottom-out. See `initial_bottom_out_threshold` in `src/storage/eeconfig.h`.",
+        description="Minimum change in ADC values for the keys to be considered bottom-out. See `initial_bottom_out_threshold` in `src/storage/eeconfig_types.h`.",
     )
 
 

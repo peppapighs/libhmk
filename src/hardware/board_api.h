@@ -43,6 +43,25 @@ void board_init(void);
 void board_driver_init(void);
 
 /**
+ * @brief Suspend the USB peripheral
+ *
+ * This function can be used to reduce power consumption while the host is
+ * suspended. It should be called by `tud_suspend_cb()`.
+ *
+ * @return None
+ */
+void board_usb_suspend(void);
+
+/**
+ * @brief Resume the USB peripheral
+ *
+ * This function should be called by `tud_resume_cb()`.
+ *
+ * @return None
+ */
+void board_usb_resume(void);
+
+/**
  * @brief Error handler
  *
  * This function should be called when an unrecoverable error occurs. It should

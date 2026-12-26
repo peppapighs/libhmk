@@ -15,8 +15,8 @@
 
 #include "usb/xinput.h"
 
-#include "device/usbd_pvt.h"
 #include "lib/bitmap.h"
+#include "lib/macros.h"
 #include "lib/usqrt.h"
 #include "matrix/matrix.h"
 #include "storage/eeconfig.h"
@@ -253,7 +253,7 @@ void xinput_task(void) {
 }
 
 //---------------------------------------------------------------------+
-// TinyUSB Callbacks
+// XInput Driver
 //---------------------------------------------------------------------+
 
 static void xinput_driver_init(void) {}
@@ -289,7 +289,7 @@ static bool xinput_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr,
   return true;
 }
 
-static const usbd_class_driver_t xinput_driver = {
+const usbd_class_driver_t xinput_driver = {
     .init = xinput_driver_init,
     .reset = xinput_driver_reset,
     .open = xinput_driver_open,
@@ -297,9 +297,3 @@ static const usbd_class_driver_t xinput_driver = {
     .xfer_cb = xinput_driver_xfer_cb,
     .sof = NULL,
 };
-
-const usbd_class_driver_t *usbd_app_driver_get_cb(uint8_t *driver_count) {
-  *driver_count = 1;
-
-  return &xinput_driver;
-}

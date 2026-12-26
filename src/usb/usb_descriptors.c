@@ -15,14 +15,14 @@
 
 #include "usb/usb_descriptors.h"
 
-#include "hardware/hardware.h"
 #include "keyboard_metadata.h"
+#include "lib/macros.h"
 #include "storage/eeconfig.h"
 #include "tusb.h"
 #include "usb/xinput.h"
 
 // Device descriptor
-static const tusb_desc_device_t desc_device = {
+const tusb_desc_device_t desc_device = {
     .bLength = sizeof(tusb_desc_device_t),
     .bDescriptorType = TUSB_DESC_DEVICE,
     .bcdUSB = USB_BCD_VERSION,
@@ -45,7 +45,7 @@ static const tusb_desc_device_t desc_device = {
 };
 
 // HID report descriptor for keyboard interface
-static const uint8_t desc_keyboard_report[] = {
+const uint8_t desc_keyboard_report[] = {
     HID_USAGE_PAGE(HID_USAGE_PAGE_DESKTOP),
     HID_USAGE(HID_USAGE_DESKTOP_KEYBOARD),
     HID_COLLECTION(HID_COLLECTION_APPLICATION),
@@ -80,14 +80,14 @@ static const uint8_t desc_keyboard_report[] = {
 };
 
 // HID report descriptor for other HID interfaces
-static const uint8_t desc_hid_report[] = {
+const uint8_t desc_hid_report[] = {
     TUD_HID_REPORT_DESC_SYSTEM_CONTROL(HID_REPORT_ID(REPORT_ID_SYSTEM_CONTROL)),
     TUD_HID_REPORT_DESC_CONSUMER(HID_REPORT_ID(REPORT_ID_CONSUMER_CONTROL)),
     TUD_HID_REPORT_DESC_MOUSE(HID_REPORT_ID(REPORT_ID_MOUSE)),
 };
 
 // HID report descriptor for the raw HID interface
-static const uint8_t desc_raw_hid_report[] = {
+const uint8_t desc_raw_hid_report[] = {
     HID_USAGE_PAGE_N(RAW_HID_USAGE_PAGE, 2), HID_USAGE(RAW_HID_USAGE),
     HID_COLLECTION(HID_COLLECTION_APPLICATION),
 
@@ -109,11 +109,11 @@ static const uint8_t desc_raw_hid_report[] = {
    XINPUT_DESC_LEN)
 
 // Configuration descriptor
-static uint8_t desc_configuration[CONFIG_TOTAL_LEN];
+uint8_t desc_configuration[CONFIG_TOTAL_LEN];
 
 #if defined(BOARD_USB_HS)
 // Device qualifier descriptor for USB HS
-static const tusb_desc_device_qualifier_t desc_device_qualifier = {
+const tusb_desc_device_qualifier_t desc_device_qualifier = {
     .bLength = sizeof(tusb_desc_device_qualifier_t),
     .bDescriptorType = TUSB_DESC_DEVICE_QUALIFIER,
     .bcdUSB = USB_BCD_VERSION,
@@ -129,11 +129,11 @@ static const tusb_desc_device_qualifier_t desc_device_qualifier = {
 
 // Other speed configuration descriptor for USB HS. Same as the main
 // configuration descriptor
-static uint8_t desc_other_speed_config[CONFIG_TOTAL_LEN];
+uint8_t desc_other_speed_config[CONFIG_TOTAL_LEN];
 #endif
 
 // String descriptor
-static const char *desc_strings[] = {
+const char *const desc_strings[] = {
     // Supported languages (English)
     [STR_ID_LANGID] = (const char[]){U16_TO_U8S_LE(0x0409)},
     // Manufacturer
@@ -150,7 +150,7 @@ _Static_assert(M_ARRAY_SIZE(desc_strings) == STR_ID_COUNT,
 #define BOS_TOTAL_LEN (TUD_BOS_DESC_LEN + TUD_BOS_MICROSOFT_OS_DESC_LEN)
 
 // BOS descriptor
-static const uint8_t desc_bos[] = {
+const uint8_t desc_bos[] = {
     // Total length of the BOS descriptor
     TUD_BOS_DESCRIPTOR(BOS_TOTAL_LEN, 1),
     // Microsoft OS 2.0 descriptor
@@ -158,7 +158,7 @@ static const uint8_t desc_bos[] = {
 };
 
 // Microsoft OS 2.0 descriptor
-static const uint8_t desc_ms_os_20[] = {
+const uint8_t desc_ms_os_20[] = {
     // Set header length
     U16_TO_U8S_LE(0x000A),
     // Set header descriptor type
@@ -225,19 +225,7 @@ static const uint8_t desc_ms_os_20[] = {
 _Static_assert(M_ARRAY_SIZE(desc_ms_os_20) == MS_OS_20_DESC_LEN,
                "Invalid Microsoft OS 2.0 descriptor size");
 
-//--------------------------------------------------------------------+
-// TinyUSB Callbacks
-//--------------------------------------------------------------------+
-
-/**
- * @brief Generate the configuration descriptor based on the current persistent
- * configuration
- *
- * @param dst Buffer to write to
- *
- * @return None
- */
-static void generate_desc_configuration(uint8_t *dst) {
+void generate_desc_configuration(uint8_t *dst) {
   uint8_t num_interfaces = USB_ITF_COUNT;
   uint16_t total_length = CONFIG_TOTAL_LEN;
   if (!eeconfig->options.xinput_enabled) {
@@ -281,114 +269,4 @@ static void generate_desc_configuration(uint8_t *dst) {
                  "Invalid configuration descriptor size");
 
   memcpy(dst, src, sizeof(src));
-}
-
-const uint8_t *tud_descriptor_device_cb(void) {
-  return (const uint8_t *)&desc_device;
-}
-
-const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance) {
-  switch (instance) {
-  case USB_ITF_KEYBOARD:
-    return desc_keyboard_report;
-
-  case USB_ITF_HID:
-    return desc_hid_report;
-
-  case USB_ITF_RAW_HID:
-    return desc_raw_hid_report;
-
-  default:
-    // Invalid interface, should be unreachable
-    return NULL;
-  }
-}
-
-const uint8_t *tud_descriptor_configuration_cb(uint8_t index) {
-  // We only have one configuration so we don't need to check the index
-  generate_desc_configuration(desc_configuration);
-  return desc_configuration;
-}
-
-#if defined(BOARD_USB_HS)
-const uint8_t *tud_descriptor_device_qualifier_cb(void) {
-  return (const uint8_t *)&desc_device_qualifier;
-}
-
-const uint8_t *tud_descriptor_other_speed_configuration_cb(uint8_t index) {
-  generate_desc_configuration(desc_other_speed_config);
-  desc_other_speed_config[1] = TUSB_DESC_OTHER_SPEED_CONFIG;
-
-  return desc_other_speed_config;
-}
-#endif
-
-const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
-  static uint16_t desc_str[32 + 1];
-
-  uint32_t chr_count;
-  switch (index) {
-  case STR_ID_LANGID: {
-    memcpy(desc_str + 1, desc_strings[STR_ID_LANGID], 2);
-    chr_count = 1;
-    break;
-  }
-  case STR_ID_SERIAL: {
-    char serial_buf[32];
-    chr_count = board_serial(serial_buf);
-    // Convert ASCII to UTF-16-LE
-    for (uint32_t i = 0; i < chr_count; i++)
-      desc_str[i + 1] = serial_buf[i];
-    break;
-  }
-  default: {
-    if (index >= STR_ID_COUNT)
-      // Unknown string. Note that index 0xEE is reserved for Microsoft OS 1.0
-      // descriptor, but we don't use it.
-      return NULL;
-
-    const char *str = desc_strings[index];
-
-    // Truncate string if it is too long
-    const uint32_t max_len = M_ARRAY_SIZE(desc_str) - 1;
-    chr_count = strlen(str);
-    if (chr_count > max_len)
-      chr_count = max_len;
-
-    // Convert ASCII string into UTF-16-LE
-    for (uint32_t i = 0; i < chr_count; i++)
-      desc_str[i + 1] = str[i];
-    break;
-  }
-  }
-
-  // First byte is the length of the descriptor, second byte is the type
-  desc_str[0] = (2 * chr_count + 2) | ((uint16_t)TUSB_DESC_STRING << 8);
-
-  return desc_str;
-}
-
-const uint8_t *tud_descriptor_bos_cb(void) { return desc_bos; }
-
-bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage,
-                                const tusb_control_request_t *request) {
-  if (stage != CONTROL_STAGE_SETUP)
-    // Nothing to do for other stages
-    return true;
-
-  if (request->bmRequestType_bit.type == TUSB_REQ_TYPE_VENDOR &&
-      request->bRequest == MS_OS_20_VENDOR_CODE) {
-    switch (request->wIndex) {
-    case 0x07:
-      // Microsoft OS 2.0 descriptor request
-      return tud_control_xfer(rhport, request, (void *)desc_ms_os_20,
-                              MS_OS_20_DESC_LEN);
-
-    default:
-      // Unsupported request
-      break;
-    }
-  }
-
-  return false;
 }

@@ -15,6 +15,7 @@
 
 #include "hardware/hardware.h"
 
+#include "lib/macros.h"
 #include "mcu.h"
 
 static void board_bootloader_jump(void) {

@@ -16,6 +16,7 @@
 #include "hardware/hardware.h"
 
 #include "at32f402_405.h"
+#include "lib/macros.h"
 
 // GPIO ports for each ADC channel
 static gpio_type *channel_ports[] = ADC_CHANNEL_PORTS;

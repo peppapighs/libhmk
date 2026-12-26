@@ -16,7 +16,7 @@
 #pragma once
 
 #include "common.h"
-#include "tusb_config.h"
+#include "tusb.h"
 
 //--------------------------------------------------------------------+
 // USB Descriptors
@@ -110,3 +110,30 @@ _Static_assert(sizeof(hid_nkro_kb_report_t) < CFG_TUD_HID_EP_BUFSIZE,
 // buffer is full, resulting in missed reports.
 _Static_assert(RAW_HID_EP_SIZE == CFG_TUD_HID_EP_BUFSIZE,
                "Invalid Raw HID report size");
+
+//--------------------------------------------------------------------+
+// USB Descriptors API
+//--------------------------------------------------------------------+
+
+extern const tusb_desc_device_t desc_device;
+extern const uint8_t desc_keyboard_report[];
+extern const uint8_t desc_hid_report[];
+extern const uint8_t desc_raw_hid_report[];
+extern uint8_t desc_configuration[];
+#if defined(BOARD_USB_HS)
+extern const tusb_desc_device_qualifier_t desc_device_qualifier;
+extern uint8_t desc_other_speed_config[];
+#endif
+extern const char *const desc_strings[];
+extern const uint8_t desc_bos[];
+extern const uint8_t desc_ms_os_20[];
+
+/**
+ * @brief Generate the USB descriptor based on the current persistent
+ * configuration
+ *
+ * @param dst Buffer to write to
+ *
+ * @return None
+ */
+void generate_desc_configuration(uint8_t *dst);

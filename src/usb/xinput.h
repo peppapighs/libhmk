@@ -16,6 +16,8 @@
 #pragma once
 
 #include "common.h"
+#include "device/usbd_pvt.h"
+#include "lib/macros.h"
 
 //--------------------------------------------------------------------+
 // XInput Report
@@ -81,6 +83,9 @@ _Static_assert(sizeof(xinput_report_t) == 20,
 //--------------------------------------------------------------------+
 // XInput API
 //--------------------------------------------------------------------+
+
+// Class driver for TinyUSB
+extern const usbd_class_driver_t xinput_driver;
 
 /**
  * @brief Initialize the XInput module

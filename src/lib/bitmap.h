@@ -15,7 +15,9 @@
 
 #pragma once
 
-#include "common.h"
+#include <stdint.h>
+
+#include "lib/macros.h"
 
 //--------------------------------------------------------------------+
 // Bitmap Types

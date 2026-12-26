@@ -16,7 +16,6 @@
 #include "hardware/hardware.h"
 
 #include "at32f402_405.h"
-#include "matrix/sensor_power.h"
 #include "tusb.h"
 
 /**
@@ -167,6 +166,13 @@ void board_driver_init(void) {
   board_usb_init();
 }
 
+void board_usb_suspend(void) {
+  // Stop PHY clock on suspend to save power
+  usb_stop_phy_clk(otg_global);
+}
+
+void board_usb_resume(void) { usb_open_phy_clk(otg_global); }
+
 //--------------------------------------------------------------------+
 // Interrupt Handlers
 //--------------------------------------------------------------------+
@@ -179,15 +185,3 @@ void board_driver_init(void) {
 void OTGFS1_IRQHandler(void) { tud_int_handler(0); }
 
 void OTGHS_IRQHandler(void) { tud_int_handler(1); }
-
-//--------------------------------------------------------------------+
-// TinyUSB Callbacks
-//--------------------------------------------------------------------+
-
-void tud_suspend_cb(bool remote_wakeup_en) {
-  // Stop PHY clock on suspend to save power
-  usb_stop_phy_clk(otg_global);
-  sensor_power_suspend_cb(remote_wakeup_en);
-}
-
-void tud_resume_cb(void) { usb_open_phy_clk(otg_global); }

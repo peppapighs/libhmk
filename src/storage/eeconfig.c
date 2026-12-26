@@ -16,6 +16,7 @@
 #include "storage/eeconfig.h"
 
 #include "keycodes.h"
+#include "lib/macros.h"
 #include "storage/migration.h"
 
 const eeconfig_t *eeconfig;

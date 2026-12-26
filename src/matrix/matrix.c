@@ -17,6 +17,7 @@
 
 #include "hardware/hardware.h"
 #include "lib/bitmap.h"
+#include "lib/macros.h"
 #include "matrix/distance.h"
 #include "storage/eeconfig.h"
 

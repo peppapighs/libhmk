@@ -13,8 +13,9 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "keycodes.h"
+#include "usb/keycode_to_hid.h"
 
+#include "keycodes.h"
 #include "tusb.h"
 
 const uint16_t keycode_to_hid[256] = {

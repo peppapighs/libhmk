@@ -119,6 +119,10 @@ void board_driver_init(void) {
   board_usb_init();
 }
 
+void board_usb_suspend(void) {}
+
+void board_usb_resume(void) {}
+
 //--------------------------------------------------------------------+
 // Interrupt Handlers
 //--------------------------------------------------------------------+

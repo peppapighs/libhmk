@@ -15,11 +15,10 @@
 
 #include "usb/hid.h"
 
-#include "commands/commands.h"
 #include "hardware/hardware.h"
 #include "keycodes.h"
-#include "matrix/matrix.h"
 #include "tusb.h"
+#include "usb/keycode_to_hid.h"
 #include "usb/usb_descriptors.h"
 
 // Track how many keys are currently in the 6KRO part of the report
@@ -53,14 +52,7 @@ static void hid_send_keyboard_report(void) {
 }
 #endif
 
-/**
- * @brief Find the next available report and send it
- *
- * @param starting_report_id The report ID to start searching from
- *
- * @return None
- */
-static void hid_send_hid_report(uint8_t starting_report_id) {
+void hid_send_hid_report(uint8_t starting_report_id) {
   static uint16_t prev_system_report = 0;
   static uint16_t prev_consumer_report = 0;
   static hid_mouse_report_t prev_mouse_report = {0};
@@ -245,29 +237,4 @@ void hid_send_reports(void) {
 
   reports_pending = !hid_try_send_reports();
 #endif
-}
-
-//--------------------------------------------------------------------+
-// TinyUSB Callbacks
-//--------------------------------------------------------------------+
-
-uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id,
-                               hid_report_type_t report_type, uint8_t *buffer,
-                               uint16_t reqlen) {
-  return 0;
-}
-
-void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id,
-                           hid_report_type_t report_type, const uint8_t *buffer,
-                           uint16_t bufsize) {
-  if (instance == USB_ITF_RAW_HID && report_id == 0 &&
-      report_type == HID_REPORT_TYPE_OUTPUT)
-    command_enqueue(buffer, bufsize);
-}
-
-void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report,
-                                uint16_t len) {
-  if (instance == USB_ITF_HID)
-    // Start from the next report ID
-    hid_send_hid_report(report[0] + 1);
 }
