@@ -241,7 +241,8 @@ void xinput_task(void) {
       // Only send report if it has changed
       memcmp(&report, &last_report, sizeof(xinput_report_t)) != 0) {
     usbd_edpt_claim(0, endpoint_in);
-    usbd_edpt_xfer(0, endpoint_in, (uint8_t *)&report, sizeof(xinput_report_t));
+    usbd_edpt_xfer(0, endpoint_in, (uint8_t *)&report, sizeof(xinput_report_t),
+                   false);
     usbd_edpt_release(0, endpoint_in);
     // Update the last report to the current one
     memcpy(&last_report, &report, sizeof(xinput_report_t));

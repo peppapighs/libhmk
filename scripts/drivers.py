@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 # PlatformIO dependency for TinyUSB
-TINYUSB_DEPENDENCY = "https://github.com/hathach/tinyusb.git#0.20.0"
+TINYUSB_DEPENDENCY = "https://github.com/hathach/tinyusb.git#0.21.0"
 
 
 @dataclass

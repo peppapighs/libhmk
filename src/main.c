@@ -48,7 +48,11 @@ int main(void) {
   layout_init();
   command_init();
 
-  tud_init(BOARD_TUD_RHPORT);
+  const tusb_rhport_init_t rhport_init = {
+      .role = TUSB_ROLE_DEVICE,
+      .speed = TUD_OPT_HIGH_SPEED ? TUSB_SPEED_HIGH : TUSB_SPEED_FULL,
+  };
+  tusb_init(BOARD_TUD_RHPORT, &rhport_init);
 
   while (1) {
     tud_task();
