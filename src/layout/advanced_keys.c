@@ -35,16 +35,13 @@ typedef union {
 
 static advanced_key_state_t ak_states[NUM_ADVANCED_KEYS];
 
-void advanced_key_init(void) { memset(ak_states, 0, sizeof(ak_states)); }
-
-void advanced_key_clear(void) {
+void advanced_key_reset(void) {
   // Release any keys that are currently pressed
-  for (uint32_t i = 0; i < NUM_ADVANCED_KEYS; i++)
-    key_action_release_advanced_key(&CURRENT_PROFILE.advanced_keys[i]);
+  key_action_release_advanced_keys();
   matrix_restore_rapid_trigger();
 
   // Clear the advanced key states
-  advanced_key_init();
+  memset(ak_states, 0, sizeof(ak_states));
 }
 
 void advanced_key_process(const advanced_key_event_t *event) {

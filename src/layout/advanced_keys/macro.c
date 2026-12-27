@@ -36,7 +36,6 @@ static void advanced_key_macro_run_step(const advanced_key_t *ak,
   }
 
   const macro_node_t *node = &CURRENT_PROFILE.macros[node_id];
-  // Update the state first since the keycode may change the profile.
   state->stage = MACRO_STAGE_RUNNING;
   state->current_node = node_id;
   state->since = timer_read();

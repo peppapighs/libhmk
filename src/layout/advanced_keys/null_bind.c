@@ -94,9 +94,6 @@ void advanced_key_null_bind(const advanced_key_t *ak,
     if (is_pressed[i] & !state->is_pressed[i]) {
       state->is_pressed[i] = true;
       key_action_press(ak, keys[i], state->keycodes[i]);
-      if (!state->is_pressed[i])
-        // The keycode changed the profile, which cleared the state.
-        return;
     } else if (!is_pressed[i] & state->is_pressed[i]) {
       key_action_release(ak, keys[i], state->keycodes[i]);
       state->is_pressed[i] = false;

@@ -21,7 +21,6 @@
 
 static void advanced_key_tap_hold_start_hold(const advanced_key_t *ak,
                                              ak_state_tap_hold_t *state) {
-  // Update the state first since the keycode may change the profile.
   state->stage = TAP_HOLD_STAGE_HOLD;
   key_action_press(ak, ak->key, ak->tap_hold.hold_keycode);
 }
@@ -29,7 +28,6 @@ static void advanced_key_tap_hold_start_hold(const advanced_key_t *ak,
 void advanced_key_tap_hold(const advanced_key_t *ak, ak_state_tap_hold_t *state,
                            const advanced_key_event_t *event) {
   const tap_hold_t *tap_hold = &ak->tap_hold;
-  const uint8_t stage = state->stage;
 
   switch (event->type) {
   case AK_EVENT_TYPE_PRESS:
@@ -38,12 +36,11 @@ void advanced_key_tap_hold(const advanced_key_t *ak, ak_state_tap_hold_t *state,
     break;
 
   case AK_EVENT_TYPE_RELEASE:
-    // Update the state first since the keycode may change the profile.
-    state->stage = TAP_HOLD_STAGE_NONE;
-    if (stage == TAP_HOLD_STAGE_TAP)
+    if (state->stage == TAP_HOLD_STAGE_TAP)
       key_action_tap(ak, event->key, tap_hold->tap_keycode);
-    else if (stage == TAP_HOLD_STAGE_HOLD)
+    else if (state->stage == TAP_HOLD_STAGE_HOLD)
       key_action_release(ak, event->key, tap_hold->hold_keycode);
+    state->stage = TAP_HOLD_STAGE_NONE;
     break;
 
   default:

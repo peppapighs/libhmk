@@ -16,8 +16,6 @@
 #include "commands/commands.h"
 #include "hardware/crc32.h"
 #include "hardware/hardware.h"
-#include "layout/advanced_keys.h"
-#include "layout/deferred_actions.h"
 #include "layout/layout.h"
 #include "matrix/matrix.h"
 #include "matrix/sensor_power.h"
@@ -42,8 +40,6 @@ int main(void) {
   analog_init();
   matrix_init();
   hid_init();
-  deferred_action_init();
-  advanced_key_init();
   xinput_init();
   layout_init();
   command_init();

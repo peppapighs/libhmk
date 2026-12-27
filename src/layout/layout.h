@@ -31,8 +31,9 @@ void layout_init(void);
 /**
  * @brief Load advanced keys
  *
- * This function loads the advanced keys from the current profile. It should be
- * called whenever the profile changes or the advanced keys are updated.
+ * This function releases the keycodes held by the advanced keys, clears their
+ * states, and loads the advanced keys from the current profile. It should be
+ * called after the profile changes, or the advanced keys or macros are updated.
  *
  * @return None
  */
@@ -44,23 +45,3 @@ void layout_load_advanced_keys(void);
  * @return None
  */
 void layout_task(void);
-
-/**
- * @brief Manually register a key press
- *
- * @param key Key code
- * @param keycode Key code
- *
- * @return None
- */
-void layout_register(uint8_t key, uint8_t keycode);
-
-/**
- * @brief Manually register a key release
- *
- * @param key Key code
- * @param keycode Key code
- *
- * @return None
- */
-void layout_unregister(uint8_t key, uint8_t keycode);

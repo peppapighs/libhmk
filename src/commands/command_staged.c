@@ -15,7 +15,6 @@
 
 #include "commands/command_staged.h"
 
-#include "layout/advanced_keys.h"
 #include "layout/layout.h"
 #include "lib/macros.h"
 #include "storage/eeconfig.h"
@@ -74,9 +73,6 @@ static bool command_write_staged_advanced_key(void) {
   if (profile >= NUM_PROFILES || key_index >= NUM_ADVANCED_KEYS)
     return false;
 
-  if (profile == eeconfig->current_profile)
-    advanced_key_clear();
-
   const bool success = EECONFIG_WRITE_N(
       profiles[profile].advanced_keys[key_index],
       &staged_buffer.data.advanced_key, sizeof(advanced_key_t));
@@ -103,9 +99,6 @@ static bool command_write_staged_macro(void) {
 
   if (profile >= NUM_PROFILES || node_id >= NUM_MACRO_NODES)
     return false;
-
-  if (profile == eeconfig->current_profile)
-    advanced_key_clear();
 
   const bool success =
       EECONFIG_WRITE_N(profiles[profile].macros[node_id],

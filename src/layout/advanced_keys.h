@@ -48,22 +48,14 @@ typedef struct {
 //--------------------------------------------------------------------+
 
 /**
- * @brief Initialize the advanced key module
- *
- * @return None
- */
-void advanced_key_init(void);
-
-/**
- * @brief Clear advanced key states
+ * @brief Reset the advanced keys
  *
  * This function releases the keycodes held by the advanced keys, and clears the
- * advanced key states. It should be called before the profile changes or the
- * advanced keys are updated.
+ * advanced key states. It is only called by `layout_load_advanced_keys()`.
  *
  * @return None
  */
-void advanced_key_clear(void);
+void advanced_key_reset(void);
 
 /**
  * @brief Process an advanced key event

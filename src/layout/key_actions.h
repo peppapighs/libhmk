@@ -23,9 +23,14 @@
 //--------------------------------------------------------------------+
 
 #if !defined(MAX_HELD_KEYCODES)
-// Maximum number of unique keycodes that can be held at the same time by all
-// the keys. A key press is ignored if there are more keycodes than this value.
+// Maximum number of keycodes that can be held at the same time by all the keys.
+// A key press is ignored if there are more keycodes than this value.
 #define MAX_HELD_KEYCODES 64
+#endif
+
+#if !defined(MAX_DEFERRED_ACTIONS)
+// Maximum number of deferred actions of all the keys
+#define MAX_DEFERRED_ACTIONS 32
 #endif
 
 //--------------------------------------------------------------------+
@@ -77,6 +82,34 @@ void key_action_release(const advanced_key_t *ak, uint8_t key, uint8_t keycode);
 void key_action_tap(const advanced_key_t *ak, uint8_t key, uint8_t keycode);
 
 /**
+ * @brief Press a keycode after the tick rate
+ *
+ * The press is ignored if there is no space left to store it.
+ *
+ * @param ak Advanced key configuration
+ * @param key Key index
+ * @param keycode Keycode
+ *
+ * @return None
+ */
+void key_action_press_deferred(const advanced_key_t *ak, uint8_t key,
+                               uint8_t keycode);
+
+/**
+ * @brief Tap a keycode after the tick rate
+ *
+ * The tap is ignored if there is no space left to store it.
+ *
+ * @param ak Advanced key configuration
+ * @param key Key index
+ * @param keycode Keycode
+ *
+ * @return None
+ */
+void key_action_tap_deferred(const advanced_key_t *ak, uint8_t key,
+                             uint8_t keycode);
+
+/**
  * @brief Release every keycode held by a key that is not processed as an
  * advanced key
  *
@@ -96,27 +129,15 @@ void key_action_release_key(uint8_t key);
 void key_action_release_advanced_key(const advanced_key_t *ak);
 
 /**
- * @brief Press a keycode without waiting for the deferred actions
- *
- * @param ak Advanced key configuration
- * @param key Key index
- * @param keycode Keycode
+ * @brief Release every keycode held by all the advanced keys
  *
  * @return None
  */
-void key_action_press_now(const advanced_key_t *ak, uint8_t key,
-                          uint8_t keycode);
+void key_action_release_advanced_keys(void);
 
 /**
- * @brief Release a keycode without waiting for the deferred actions
- *
- * The keycode is only released on the host if no other key holds it.
- *
- * @param ak Advanced key configuration
- * @param key Key index
- * @param keycode Keycode
+ * @brief Process all deferred actions
  *
  * @return None
  */
-void key_action_release_now(const advanced_key_t *ak, uint8_t key,
-                            uint8_t keycode);
+void key_action_process_deferred(void);

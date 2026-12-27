@@ -19,7 +19,6 @@
 #include "commands/command_staged.h"
 #include "hardware/hardware.h"
 #include "keyboard_metadata.h"
-#include "layout/advanced_keys.h"
 #include "layout/layout.h"
 #include "lib/macros.h"
 #include "matrix/matrix.h"
@@ -88,7 +87,6 @@ static bool command_bootloader(const command_in_buffer_t *in,
 
 static bool command_factory_reset(const command_in_buffer_t *in,
                                   command_out_buffer_t *out) {
-  advanced_key_clear();
   const bool success = eeconfig_reset();
   layout_load_advanced_keys();
 
@@ -155,8 +153,6 @@ static bool command_reset_profile(const command_in_buffer_t *in,
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
 
-  if (p->profile == eeconfig->current_profile)
-    advanced_key_clear();
   const bool success = eeconfig_reset_profile(p->profile);
   if (p->profile == eeconfig->current_profile)
     layout_load_advanced_keys();
@@ -171,8 +167,6 @@ static bool command_duplicate_profile(const command_in_buffer_t *in,
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
   COMMAND_VERIFY(p->src_profile < NUM_PROFILES);
 
-  if (p->profile == eeconfig->current_profile)
-    advanced_key_clear();
   const bool success =
       EECONFIG_WRITE(profiles[p->profile], &eeconfig->profiles[p->src_profile]);
   if (p->profile == eeconfig->current_profile)

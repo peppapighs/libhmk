@@ -24,7 +24,6 @@ void advanced_key_toggle(const advanced_key_t *ak, ak_state_toggle_t *state,
 
   switch (event->type) {
   case AK_EVENT_TYPE_PRESS:
-    // Update the state first since the keycode may change the profile.
     state->is_toggled = !state->is_toggled;
     if (state->is_toggled) {
       state->since = timer_read();

@@ -16,7 +16,6 @@
 #include "layout/advanced_keys/dynamic_keystroke.h"
 
 #include "keycodes.h"
-#include "layout/deferred_actions.h"
 #include "layout/key_actions.h"
 #include "matrix/matrix.h"
 
@@ -45,11 +44,9 @@ static void advanced_key_dynamic_keystroke_run_actions(const advanced_key_t *ak,
     if (action == DKS_ACTION_TAP ||
         // There is no other event to release the keycode.
         (action == DKS_ACTION_PRESS && event_type == AK_EVENT_TYPE_RELEASE))
-      deferred_action_push(DEFERRED_ACTION_TYPE_TAP, ak, ak->key,
-                           dks->keycodes[i]);
+      key_action_tap_deferred(ak, ak->key, dks->keycodes[i]);
     else if (action == DKS_ACTION_PRESS)
-      deferred_action_push(DEFERRED_ACTION_TYPE_PRESS, ak, ak->key,
-                           dks->keycodes[i]);
+      key_action_press_deferred(ak, ak->key, dks->keycodes[i]);
   }
 }
 
