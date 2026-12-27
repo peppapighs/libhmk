@@ -127,26 +127,50 @@ _Static_assert(MIGRATION_V1_5_GLOBAL_CONFIG_SIZE +
 _Static_assert(MIGRATION_V1_5_MACRO_NODE_NONE == MACRO_NODE_NONE,
                "Invalid MACRO_NODE_NONE");
 
-bool migration_try_migrate(void) {
+/**
+ * @brief Find the migration metadata of the persistent configuration
+ *
+ * @return Index in `migrations`, or `M_ARRAY_SIZE(migrations)` if the
+ * persistent configuration is invalid
+ */
+static uint32_t migration_find_version(void) {
   if (eeconfig->magic_start != EECONFIG_MAGIC_START)
     // The magic start is always the same for any version.
+    return M_ARRAY_SIZE(migrations);
+
+  for (uint32_t i = 0; i < M_ARRAY_SIZE(migrations); i++) {
+    const migration_t *m = &migrations[i];
+
+    if (m->version != eeconfig->version)
+      continue;
+
+    // The magic end is always the same for any version too, but not its offset.
+    uint32_t magic_end;
+    if (wear_leveling_read(m->global_config_size +
+                               NUM_PROFILES * m->profile_config_size,
+                           &magic_end, sizeof(magic_end)) &&
+        magic_end == EECONFIG_MAGIC_END)
+      return i;
+  }
+
+  return M_ARRAY_SIZE(migrations);
+}
+
+bool migration_try_migrate(void) {
+  const uint32_t config_index = migration_find_version();
+  if (config_index == M_ARRAY_SIZE(migrations))
     return false;
 
-  const uint16_t config_version = eeconfig->version;
   // We alternate between two buffers to save the memory.
   uint8_t current_buf = 0;
   uint8_t bufs[2][sizeof(eeconfig_t)];
 
   // Let `bufs[0]` be the current configuration.
   memcpy(bufs[0], eeconfig, sizeof(eeconfig_t));
-  // Skip v1.0 migration since it is the initial version
-  for (uint32_t i = 1; i < M_ARRAY_SIZE(migrations); i++) {
+  // Skip migrations that are not applicable
+  for (uint32_t i = config_index + 1; i < M_ARRAY_SIZE(migrations); i++) {
     const migration_t *m = &migrations[i];
     const migration_t *prev_m = &migrations[i - 1];
-
-    if (m->version <= config_version)
-      // Skip migrations that are not applicable
-      continue;
 
     const uint8_t *src = bufs[current_buf];
     uint8_t *dst = bufs[current_buf ^ 1];
@@ -227,31 +251,56 @@ bool v1_1_global_config_func(uint8_t *dst, const uint8_t *src) {
   return true;
 }
 
+__attribute__((always_inline)) static inline void
+v1_1_update_keycode(uint8_t *keycode) {
+  // Update a keycode to include `KC_INT1` ... `KC_LNG6`
+  if (0x70 <= *keycode && *keycode <= 0x71)
+    // `KC_LNG1` and `KC_LNG2`
+    *keycode += 0x06;
+  else if (0x72 <= *keycode && *keycode <= 0x96)
+    // `KC_LEFT_CTRL` ... `SP_MOUSE_BUTTON_5`
+    *keycode += 0x09;
+}
+
 bool v1_1_profile_config_func(uint8_t profile, uint8_t *dst,
                               const uint8_t *src) {
   // Save the `keymap` offset
   uint8_t *keymap = dst;
   // Copy `keymap` to `actuation_map`
   migration_memcpy(&dst, &src, (NUM_LAYERS * NUM_KEYS) + (NUM_KEYS * 4));
-  // Update keycodes to include `KC_INT1` ... `KC_LNG6`
-  for (uint32_t i = 0; i < NUM_LAYERS * NUM_KEYS; i++) {
-    if (0x70 <= keymap[i] && keymap[i] <= 0x71)
-      // `KC_LNG1` and `KC_LNG2`
-      keymap[i] += 0x06;
-    else if (0x72 <= keymap[i] && keymap[i] <= 0x96)
-      // `KC_LEFT_CTRL` ... `SP_MOUSE_BUTTON_5`
-      keymap[i] += 0x09;
-  }
+  for (uint32_t i = 0; i < NUM_LAYERS * NUM_KEYS; i++)
+    v1_1_update_keycode(&keymap[i]);
   // Save the `advanced_keys` offset
   uint8_t *advanced_keys = dst;
   // Copy `advanced_keys`
   migration_memcpy(&dst, &src,
                    NUM_ADVANCED_KEYS * MIGRATION_V1_0_ADVANCED_KEY_SIZE);
-  // Default `hold_on_other_key_press` to 0
   for (uint8_t i = 0; i < NUM_ADVANCED_KEYS; i++) {
     uint8_t *ak = advanced_keys + i * MIGRATION_V1_0_ADVANCED_KEY_SIZE;
-    if (ak[2] == AK_TYPE_TAP_HOLD)
+
+    switch (ak[2]) {
+    case AK_TYPE_DYNAMIC_KEYSTROKE:
+      // `keycodes`
+      for (uint32_t j = 0; j < 4; j++)
+        v1_1_update_keycode(&ak[3 + j]);
+      break;
+
+    case AK_TYPE_TAP_HOLD:
+      // `tap_keycode` and `hold_keycode`
+      v1_1_update_keycode(&ak[3]);
+      v1_1_update_keycode(&ak[4]);
+      // Default `hold_on_other_key_press` to 0
       ak[7] = 0;
+      break;
+
+    case AK_TYPE_TOGGLE:
+      // `keycode`
+      v1_1_update_keycode(&ak[3]);
+      break;
+
+    default:
+      break;
+    }
   }
   // Set `gamepad_buttons` to 0
   migration_memset(&dst, 0, NUM_KEYS);
@@ -375,13 +424,29 @@ bool v1_5_profile_config_func(uint8_t profile, uint8_t *dst,
   // Copy `keymap` to `actuation_map`.
   migration_memcpy(&dst, &src, NUM_LAYERS * NUM_KEYS + NUM_KEYS * 4);
 
-  // Expand each advanced key record from 12 bytes to the current size and
-  // clear the newly-added Dynamic Keystroke slots.
+  // Resize each advanced key record from 12 bytes to the current size and clear
+  // the newly-added Dynamic Keystroke slots.
   for (uint8_t i = 0; i < NUM_ADVANCED_KEYS; i++) {
-    migration_memcpy(&dst, &src, MIGRATION_V1_0_ADVANCED_KEY_SIZE);
-    migration_memset(&dst, 0,
-                     MIGRATION_V1_5_ADVANCED_KEY_SIZE -
-                         MIGRATION_V1_0_ADVANCED_KEY_SIZE);
+    const uint8_t *ak = src;
+    const uint32_t num_bindings = M_MIN(4, NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS);
+
+    memset(dst, 0, MIGRATION_V1_5_ADVANCED_KEY_SIZE);
+    if (ak[2] == AK_TYPE_DYNAMIC_KEYSTROKE) {
+      // Copy `layer` to `type`
+      memcpy(dst, ak, 3);
+      // Copy `keycodes`, `bitmap`, and `bottom_out_point`
+      memcpy(dst + 3, ak + 3, num_bindings);
+      memcpy(dst + 3 + NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS, ak + 7,
+             num_bindings);
+      dst[3 + 2 * NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS] = ak[11];
+    } else {
+      // The offsets of the other advanced key types do not change.
+      memcpy(dst, ak,
+             M_MIN(MIGRATION_V1_0_ADVANCED_KEY_SIZE,
+                   MIGRATION_V1_5_ADVANCED_KEY_SIZE));
+    }
+    src += MIGRATION_V1_0_ADVANCED_KEY_SIZE;
+    dst += MIGRATION_V1_5_ADVANCED_KEY_SIZE;
   }
 
   // Clear the new per-profile macro buffer.

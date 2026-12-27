@@ -49,6 +49,9 @@ typedef struct __attribute__((packed)) {
 /**
  * @brief Try to migrate the persistent configuration to the latest format
  *
+ * The migration fails if the version is unknown, or if the configuration does
+ * not end where that version expects it to.
+ *
  * @return true if migration was successful, false otherwise
  */
 bool migration_try_migrate(void);
