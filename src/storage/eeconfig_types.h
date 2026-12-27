@@ -32,7 +32,7 @@ typedef struct __attribute__((packed)) {
   // Rapid Trigger release sensitivity (0-255)
   uint8_t rt_up;
   // Whether Continuous Rapid Trigger is enabled
-  bool continuous;
+  uint8_t continuous;
 } actuation_t;
 
 // Advanced key types
@@ -59,6 +59,7 @@ typedef enum {
   NB_BEHAVIOR_NEUTRAL,
   // Prioritize the key that is pressed further
   NB_BEHAVIOR_DISTANCE,
+  NB_BEHAVIOR_COUNT,
 } nb_behavior_t;
 
 // Null Bind configuration
@@ -100,7 +101,7 @@ typedef struct __attribute__((packed)) {
   uint16_t tapping_term;
   // Whether to immediately register the hold action if another non-Tap-Hold key
   // is pressed, regardless of the tapping term
-  bool hold_on_other_key_press;
+  uint8_t hold_on_other_key_press;
 } tap_hold_t;
 
 // Toggle configuration

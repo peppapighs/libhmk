@@ -18,6 +18,16 @@
 #include "common.h"
 
 //---------------------------------------------------------------------+
+// Command Configuration
+//---------------------------------------------------------------------+
+
+#if !defined(COMMAND_RESTART_DELAY)
+// Time in milliseconds to wait before restarting the board, so that the host
+// can read the response
+#define COMMAND_RESTART_DELAY 100
+#endif
+
+//---------------------------------------------------------------------+
 // Command API
 //---------------------------------------------------------------------+
 
@@ -32,8 +42,10 @@ void command_init(void);
  * @brief Queue a command buffer received from the raw HID interface
  *
  * Note that only one command can be queued at a time. The queued command will
- * be processed in the next call to `command_task`. Any subsequent commands
- * while a command is queued will be dropped.
+ * be processed in the next call to `command_task`. The command is rejected if
+ * its length is not `RAW_HID_EP_SIZE`, or if the response to a previous command
+ * has not been sent yet. The response of a rejected command is
+ * `COMMAND_UNKNOWN`.
  *
  * @param buf Command buffer
  * @param len Buffer length in bytes
@@ -43,7 +55,8 @@ void command_init(void);
 bool command_enqueue(const uint8_t *buf, uint16_t len);
 
 /**
- * @brief Process queued raw HID commands and send pending responses
+ * @brief Process queued raw HID commands, send pending responses, and restart
+ * the board if a command requested it
  *
  * @return None
  */

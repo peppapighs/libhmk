@@ -67,7 +67,7 @@ void advanced_key_tap_hold_tick(const advanced_key_t *ak,
   if (state->stage == TAP_HOLD_STAGE_TAP &&
       // If hold on other key press is enabled, immediately register the
       // hold key when another non-Tap-Hold key is pressed.
-      ((has_non_tap_hold_press & ak->tap_hold.hold_on_other_key_press) ||
+      ((has_non_tap_hold_press && ak->tap_hold.hold_on_other_key_press) ||
        // Otherwise, the key must be held for the tapping term.
        timer_elapsed(state->since) >= ak->tap_hold.tapping_term))
     advanced_key_tap_hold_start_hold(ak, state);

@@ -41,18 +41,28 @@ static volatile bool command_response_pending;
 static uint8_t in_buf[RAW_HID_EP_SIZE];
 static uint8_t out_buf[RAW_HID_EP_SIZE];
 
+// Number of rejected commands that still need a response
+static uint8_t num_rejected_commands;
+
+// Function that restarts the board, or `NULL` if no restart is scheduled
+static void (*restart_func)(void);
+static uint32_t restart_since;
+
 void command_init(void) {
   command_request_pending = false;
   command_response_pending = false;
+  num_rejected_commands = 0;
+  restart_func = NULL;
   command_reset_staged_buffer();
 }
 
 bool command_enqueue(const uint8_t *buf, uint16_t len) {
   if (len != RAW_HID_EP_SIZE || command_request_pending ||
-      command_response_pending)
-    // Either `command_request_pending` or `command_response_pending` is set
-    // means that there is already a command queued.
+      command_response_pending || num_rejected_commands > 0) {
+    if (num_rejected_commands < UINT8_MAX)
+      num_rejected_commands++;
     return false;
+  }
 
   memcpy(in_buf, buf, RAW_HID_EP_SIZE);
   command_request_pending = true;
@@ -71,16 +81,21 @@ static bool command_firmware_version(const command_in_buffer_t *in,
   return true;
 }
 
+static void command_schedule_restart(void (*func)(void)) {
+  restart_func = func;
+  restart_since = timer_read();
+}
+
 static bool command_reboot(const command_in_buffer_t *in,
                            command_out_buffer_t *out) {
-  board_reset();
+  command_schedule_restart(board_reset);
 
   return true;
 }
 
 static bool command_bootloader(const command_in_buffer_t *in,
                                command_out_buffer_t *out) {
-  board_enter_bootloader();
+  command_schedule_restart(board_enter_bootloader);
 
   return true;
 }
@@ -206,7 +221,6 @@ static bool command_get_metadata(const command_in_buffer_t *in,
 
 static bool command_get_serial(const command_in_buffer_t *in,
                                command_out_buffer_t *out) {
-  memset(out->serial, 0, sizeof(out->serial));
   board_serial(out->serial);
 
   return true;
@@ -269,6 +283,8 @@ static bool command_set_actuation_map(const command_in_buffer_t *in,
   COMMAND_VERIFY(p->offset < NUM_KEYS);
   COMMAND_VERIFY(p->len <= M_ARRAY_SIZE(p->actuation_map) &&
                  p->len <= NUM_KEYS - p->offset);
+  for (uint32_t i = 0; i < p->len; i++)
+    COMMAND_VERIFY(p->actuation_map[i].continuous <= 1);
 
   return EECONFIG_WRITE_N(profiles[p->profile].actuation_map[p->offset],
                           p->actuation_map, sizeof(actuation_t) * p->len);
@@ -444,6 +460,8 @@ static void command_process(void) {
   const command_in_buffer_t *in = (const command_in_buffer_t *)in_buf;
   command_out_buffer_t *out = (command_out_buffer_t *)out_buf;
 
+  memset(out_buf, 0, sizeof(out_buf));
+
   // Unknown commands have no handler
   bool success = false;
   for (uint32_t i = 0; i < M_ARRAY_SIZE(commands); i++) {
@@ -462,10 +480,19 @@ void command_task(void) {
     command_process();
     command_request_pending = false;
     command_response_pending = true;
+  } else if (!command_response_pending && num_rejected_commands > 0) {
+    memset(out_buf, 0, sizeof(out_buf));
+    out_buf[0] = COMMAND_UNKNOWN;
+    num_rejected_commands--;
+    command_response_pending = true;
   }
 
   if (command_response_pending && tud_hid_n_ready(USB_ITF_RAW_HID) &&
       tud_hid_n_report(USB_ITF_RAW_HID, 0, out_buf, RAW_HID_EP_SIZE))
     // The command response has been sent, so clear the queue.
     command_response_pending = false;
+
+  if (restart_func != NULL &&
+      timer_elapsed(restart_since) >= COMMAND_RESTART_DELAY)
+    restart_func();
 }

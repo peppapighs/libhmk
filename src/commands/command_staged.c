@@ -48,7 +48,7 @@ typedef struct {
   bool (*write_func)(void);
 } command_staged_write_t;
 
-command_staged_buffer_t staged_buffer;
+static command_staged_buffer_t staged_buffer;
 
 void command_reset_staged_buffer(void) {
   staged_buffer.staged_id = COMMAND_STAGED_NONE;
@@ -56,12 +56,48 @@ void command_reset_staged_buffer(void) {
   staged_buffer.offset = 0;
 }
 
+static bool command_is_valid_macro_node_id(macro_node_id_t node_id) {
+  return node_id < NUM_MACRO_NODES || node_id == MACRO_NODE_NONE;
+}
+
+static bool command_is_valid_macro_node(const macro_node_t *node) {
+  return node->action < MACRO_ACTION_COUNT &&
+         command_is_valid_macro_node_id(node->next);
+}
+
+static bool command_is_valid_advanced_key(const advanced_key_t *ak) {
+  if (ak->type == AK_TYPE_NONE)
+    return true;
+
+  if (ak->layer >= NUM_LAYERS || ak->key >= NUM_KEYS)
+    return false;
+
+  switch (ak->type) {
+  case AK_TYPE_NULL_BIND:
+    return ak->null_bind.secondary_key < NUM_KEYS &&
+           ak->null_bind.behavior < NB_BEHAVIOR_COUNT;
+
+  case AK_TYPE_TAP_HOLD:
+    return ak->tap_hold.hold_on_other_key_press <= 1;
+
+  case AK_TYPE_MACRO:
+    return command_is_valid_macro_node_id(ak->macro.head);
+
+  case AK_TYPE_DYNAMIC_KEYSTROKE:
+  case AK_TYPE_TOGGLE:
+    return true;
+
+  default:
+    return false;
+  }
+}
+
 /**
  * @brief Write the advanced key staged in `staged_buffer`
  *
- * Caller must make sure that the staged advanced key is in a valid state.
+ * Caller must make sure that the staged advanced key is complete.
  *
- * @return `true` if the write was successful
+ * @return `true` if the advanced key is valid and the write was successful
  */
 static bool command_write_staged_advanced_key(void) {
   if (staged_buffer.staged_id != COMMAND_STAGED_ADVANCED_KEYS)
@@ -70,7 +106,8 @@ static bool command_write_staged_advanced_key(void) {
   const uint8_t profile = staged_buffer.profile;
   const uint8_t key_index = staged_buffer.offset / sizeof(advanced_key_t);
 
-  if (profile >= NUM_PROFILES || key_index >= NUM_ADVANCED_KEYS)
+  if (profile >= NUM_PROFILES || key_index >= NUM_ADVANCED_KEYS ||
+      !command_is_valid_advanced_key(&staged_buffer.data.advanced_key))
     return false;
 
   const bool success = EECONFIG_WRITE_N(
@@ -86,9 +123,9 @@ static bool command_write_staged_advanced_key(void) {
 /**
  * @brief Write the macro node staged in `staged_buffer`
  *
- * Caller must make sure that the staged macro node is in a valid state.
+ * Caller must make sure that the staged macro node is complete.
  *
- * @return `true` if the write was successful
+ * @return `true` if the macro node is valid and the write was successful
  */
 static bool command_write_staged_macro(void) {
   if (staged_buffer.staged_id != COMMAND_STAGED_MACROS)
@@ -97,7 +134,8 @@ static bool command_write_staged_macro(void) {
   const uint8_t profile = staged_buffer.profile;
   const uint8_t node_id = staged_buffer.offset / sizeof(macro_node_t);
 
-  if (profile >= NUM_PROFILES || node_id >= NUM_MACRO_NODES)
+  if (profile >= NUM_PROFILES || node_id >= NUM_MACRO_NODES ||
+      !command_is_valid_macro_node(&staged_buffer.data.macro_node))
     return false;
 
   const bool success =
