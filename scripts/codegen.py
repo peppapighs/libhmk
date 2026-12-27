@@ -321,13 +321,11 @@ def generate_keyboard_metadata(kb_json: Keyboard, driver: Driver):
     guid = f"{{{get_ms_os_20_guid(kb_json)}}}".upper()
     guid_array = [f"U16_TO_U8S_LE('{x}')" for x in guid] + ["U16_TO_U8S_LE('\\0')"] * 2
     metadata = compress(json.dumps(get_metadata(kb_json, driver)).encode("utf-8"))
-    return HEADER_TEMPLATE.format(
-        content=f"""// GUID for Microsoft OS 2.0 descriptor
+    return HEADER_TEMPLATE.format(content=f"""// GUID for Microsoft OS 2.0 descriptor
 #define MS_OS_20_GUID {to_c_slice(guid_array)}
 
 // Compressed keyboard metadata for the web configurator
-#define KEYBOARD_METADATA {to_c_slice(metadata)}"""
-    )
+#define KEYBOARD_METADATA {to_c_slice(metadata)}""")
 
 
 # Generate the headers of the keyboard. Returns a mapping from file names to their content.
@@ -358,6 +356,7 @@ def get_build_flags(kb_json: Keyboard, driver: Driver):
         f"-DHSE_VALUE={hse_value}",
         f"-Wl,--defsym,FLASH_SIZE={flash.get_flash_size()}",
         f"-Wl,--defsym,WL_BASE_ADDRESS={firmware_size}",
+        f"-Wl,--defsym,WL_VIRTUAL_SIZE={kb_json.storage.wear_leveling.virtual_size}",
         f"-Wl,--defsym,RAM_SIZE={driver.metadata.ram_size}",
     ]
 

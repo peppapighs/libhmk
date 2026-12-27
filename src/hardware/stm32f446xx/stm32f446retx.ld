@@ -41,7 +41,8 @@ _estack = ORIGIN(RAM) + LENGTH(RAM); /* end of "RAM" Ram type memory */
 _board_bootloader_flag = _estack;
 
 _Min_Heap_Size = 0x200; /* required amount of heap */
-_Min_Stack_Size = 0x400; /* required amount of stack */
+/* A conservative minimum stack size, including 2 * WL_VIRTUAL_SIZE for config migration. */
+_Min_Stack_Size = 2 * WL_VIRTUAL_SIZE + 0x800;
 
 /* Memories definition */
 BASE_ADDR = 0x8000000;
