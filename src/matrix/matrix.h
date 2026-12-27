@@ -122,3 +122,10 @@ void matrix_scan(void);
  * @return None
  */
 void matrix_disable_rapid_trigger(uint8_t key, bool disable);
+
+/**
+ * @brief Stop disabling Rapid Trigger of all the keys
+ *
+ * @return None
+ */
+void matrix_restore_rapid_trigger(void);

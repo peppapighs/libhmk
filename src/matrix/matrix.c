@@ -151,7 +151,8 @@ void matrix_scan(void) {
     if (bitmap_get(rapid_trigger_disabled, i) | (actuation->rt_down == 0)) {
       key_matrix[i].key_dir = KEY_DIR_INACTIVE;
       key_matrix[i].is_pressed =
-          (key_matrix[i].distance >= actuation->actuation_point);
+          key_matrix[i].distance > 0 &&
+          key_matrix[i].distance >= actuation->actuation_point;
     } else {
       const uint8_t reset_point =
           actuation->continuous ? 0 : actuation->actuation_point;
@@ -165,7 +166,10 @@ void matrix_scan(void) {
           key_matrix[i].extremum = key_matrix[i].distance;
           key_matrix[i].key_dir = KEY_DIR_DOWN;
           key_matrix[i].is_pressed = true;
-        }
+        } else
+          // The key may have been pressed with another actuation point,
+          // possibly from a different profile.
+          key_matrix[i].is_pressed = false;
         break;
 
       case KEY_DIR_DOWN:
@@ -210,4 +214,8 @@ void matrix_scan(void) {
 
 void matrix_disable_rapid_trigger(uint8_t key, bool disable) {
   bitmap_set(rapid_trigger_disabled, key, disable);
+}
+
+void matrix_restore_rapid_trigger(void) {
+  memset(rapid_trigger_disabled, 0, sizeof(rapid_trigger_disabled));
 }
