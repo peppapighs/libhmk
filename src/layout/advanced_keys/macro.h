@@ -23,49 +23,28 @@
 // Macro State
 //--------------------------------------------------------------------+
 
-#if !defined(MAX_MACRO_ACTIVE_KEYCODES)
-// Max number of active keycodes each macro can track. This is only used for
-// stopping the macro by releasing all active keycodes. The behavior is
-// undefined if there are more active keycodes than this value.
-#define MAX_MACRO_ACTIVE_KEYCODES 16
-#endif
+// Macro stage
+typedef enum {
+  MACRO_STAGE_NONE = 0,
+  // The first step will run in the next macro tick
+  MACRO_STAGE_START,
+  MACRO_STAGE_RUNNING,
+} ak_macro_stage_t;
 
 typedef struct {
   // Time since we processed the current node
   uint32_t since;
   // Ticks to wait for an in-progress deferred tap
-  uint16_t deferred_tap_ticks;
+  uint8_t deferred_tap_ticks;
   // Current macro node
   macro_node_id_t current_node;
-  // Number of active keycodes
-  uint16_t num_active_keycodes;
-  // Active keycodes
-  uint8_t active_keycodes[MAX_MACRO_ACTIVE_KEYCODES];
+  // Macro stage
+  uint8_t stage;
 } ak_state_macro_t;
 
 //--------------------------------------------------------------------+
 // Macro API
 //--------------------------------------------------------------------+
-
-/**
- * @brief Reset the state of a Macro key
- *
- * @param state Macro state
- *
- * @return None
- */
-void advanced_key_macro_reset_state(ak_state_macro_t *state);
-
-/**
- * @brief Release any keycodes that are registered by a Macro key
- *
- * @param ak Advanced key configuration
- * @param state Macro state
- *
- * @return None
- */
-void advanced_key_macro_clear(const advanced_key_t *ak,
-                              ak_state_macro_t *state);
 
 /**
  * @brief Process a Macro key event

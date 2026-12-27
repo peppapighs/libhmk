@@ -20,6 +20,8 @@
 #include "layout/advanced_keys/null_bind.h"
 #include "layout/advanced_keys/tap_hold.h"
 #include "layout/advanced_keys/toggle.h"
+#include "layout/key_actions.h"
+#include "matrix/matrix.h"
 #include "storage/eeconfig.h"
 
 // Advanced key state
@@ -33,66 +35,16 @@ typedef union {
 
 static advanced_key_state_t ak_states[NUM_ADVANCED_KEYS];
 
-static void advanced_key_reset_states(void) {
-  for (uint32_t i = 0; i < NUM_ADVANCED_KEYS; i++) {
-    const advanced_key_t *ak = &CURRENT_PROFILE.advanced_keys[i];
-    advanced_key_state_t *state = &ak_states[i];
-
-    switch (ak->type) {
-    case AK_TYPE_NULL_BIND:
-      advanced_key_null_bind_reset_state(&state->null_bind);
-      break;
-
-    case AK_TYPE_DYNAMIC_KEYSTROKE:
-      advanced_key_dynamic_keystroke_reset_state(&state->dynamic_keystroke);
-      break;
-
-    case AK_TYPE_TAP_HOLD:
-      advanced_key_tap_hold_reset_state(&state->tap_hold);
-      break;
-
-    case AK_TYPE_TOGGLE:
-      advanced_key_toggle_reset_state(&state->toggle);
-      break;
-
-    case AK_TYPE_MACRO:
-      advanced_key_macro_reset_state(&state->macro);
-      break;
-
-    default:
-      break;
-    }
-  }
-}
-
-void advanced_key_init(void) { advanced_key_reset_states(); }
+void advanced_key_init(void) { memset(ak_states, 0, sizeof(ak_states)); }
 
 void advanced_key_clear(void) {
   // Release any keys that are currently pressed
-  for (uint32_t i = 0; i < NUM_ADVANCED_KEYS; i++) {
-    const advanced_key_t *ak = &CURRENT_PROFILE.advanced_keys[i];
-    advanced_key_state_t *state = &ak_states[i];
-
-    switch (ak->type) {
-    case AK_TYPE_TAP_HOLD:
-      advanced_key_tap_hold_clear(ak, &state->tap_hold);
-      break;
-
-    case AK_TYPE_TOGGLE:
-      advanced_key_toggle_clear(ak, &state->toggle);
-      break;
-
-    case AK_TYPE_MACRO:
-      advanced_key_macro_clear(ak, &state->macro);
-      break;
-
-    default:
-      break;
-    }
-  }
+  for (uint32_t i = 0; i < NUM_ADVANCED_KEYS; i++)
+    key_action_release_advanced_key(&CURRENT_PROFILE.advanced_keys[i]);
+  matrix_restore_rapid_trigger();
 
   // Clear the advanced key states
-  advanced_key_reset_states();
+  advanced_key_init();
 }
 
 void advanced_key_process(const advanced_key_event_t *event) {
@@ -126,6 +78,19 @@ void advanced_key_process(const advanced_key_event_t *event) {
   default:
     break;
   }
+}
+
+bool advanced_key_perform_hold_on_other_key_press(void) {
+  bool has_hold = false;
+  for (uint32_t i = 0; i < NUM_ADVANCED_KEYS; i++) {
+    const advanced_key_t *ak = &CURRENT_PROFILE.advanced_keys[i];
+
+    if (ak->type == AK_TYPE_TAP_HOLD)
+      has_hold |= advanced_key_tap_hold_perform_hold_on_other_key_press(
+          ak, &ak_states[i].tap_hold);
+  }
+
+  return has_hold;
 }
 
 void advanced_key_tick(bool has_non_tap_hold_press) {

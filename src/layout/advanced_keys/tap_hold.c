@@ -16,25 +16,20 @@
 #include "layout/advanced_keys/tap_hold.h"
 
 #include "hardware/hardware.h"
-#include "layout/deferred_actions.h"
-#include "layout/layout.h"
+#include "layout/key_actions.h"
+#include "matrix/matrix.h"
 
-void advanced_key_tap_hold_reset_state(ak_state_tap_hold_t *state) {
-  state->since = 0;
-  state->stage = TAP_HOLD_STAGE_NONE;
-}
-
-void advanced_key_tap_hold_clear(const advanced_key_t *ak,
-                                 ak_state_tap_hold_t *state) {
-  if (state->stage == TAP_HOLD_STAGE_HOLD)
-    layout_unregister(ak->key, ak->tap_hold.hold_keycode);
+static void advanced_key_tap_hold_start_hold(const advanced_key_t *ak,
+                                             ak_state_tap_hold_t *state) {
+  // Update the state first since the keycode may change the profile.
+  state->stage = TAP_HOLD_STAGE_HOLD;
+  key_action_press(ak, ak->key, ak->tap_hold.hold_keycode);
 }
 
 void advanced_key_tap_hold(const advanced_key_t *ak, ak_state_tap_hold_t *state,
                            const advanced_key_event_t *event) {
-  static deferred_action_t deferred_action = {0};
-
   const tap_hold_t *tap_hold = &ak->tap_hold;
+  const uint8_t stage = state->stage;
 
   switch (event->type) {
   case AK_EVENT_TYPE_PRESS:
@@ -43,24 +38,30 @@ void advanced_key_tap_hold(const advanced_key_t *ak, ak_state_tap_hold_t *state,
     break;
 
   case AK_EVENT_TYPE_RELEASE:
-    if (state->stage == TAP_HOLD_STAGE_TAP) {
-      deferred_action = (deferred_action_t){
-          .type = DEFERRED_ACTION_TYPE_RELEASE,
-          .key = event->key,
-          .keycode = tap_hold->tap_keycode,
-      };
-      if (deferred_action_push(&deferred_action))
-        // We only perform the tap action if the release action was
-        // successfully.
-        layout_register(event->key, tap_hold->tap_keycode);
-    } else if (state->stage == TAP_HOLD_STAGE_HOLD)
-      layout_unregister(event->key, tap_hold->hold_keycode);
+    // Update the state first since the keycode may change the profile.
     state->stage = TAP_HOLD_STAGE_NONE;
+    if (stage == TAP_HOLD_STAGE_TAP)
+      key_action_tap(ak, event->key, tap_hold->tap_keycode);
+    else if (stage == TAP_HOLD_STAGE_HOLD)
+      key_action_release(ak, event->key, tap_hold->hold_keycode);
     break;
 
   default:
     break;
   }
+}
+
+bool advanced_key_tap_hold_perform_hold_on_other_key_press(
+    const advanced_key_t *ak, ak_state_tap_hold_t *state) {
+  if (state->stage != TAP_HOLD_STAGE_TAP ||
+      !ak->tap_hold.hold_on_other_key_press ||
+      // The key is released in this matrix scan, so it is a tap.
+      !key_matrix[ak->key].is_pressed)
+    return false;
+
+  advanced_key_tap_hold_start_hold(ak, state);
+
+  return true;
 }
 
 void advanced_key_tap_hold_tick(const advanced_key_t *ak,
@@ -71,8 +72,6 @@ void advanced_key_tap_hold_tick(const advanced_key_t *ak,
       // hold key when another non-Tap-Hold key is pressed.
       ((has_non_tap_hold_press & ak->tap_hold.hold_on_other_key_press) ||
        // Otherwise, the key must be held for the tapping term.
-       timer_elapsed(state->since) >= ak->tap_hold.tapping_term)) {
-    layout_register(ak->key, ak->tap_hold.hold_keycode);
-    state->stage = TAP_HOLD_STAGE_HOLD;
-  }
+       timer_elapsed(state->since) >= ak->tap_hold.tapping_term))
+    advanced_key_tap_hold_start_hold(ak, state);
 }

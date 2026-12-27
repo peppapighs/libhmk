@@ -29,20 +29,13 @@ typedef struct {
   bool is_pressed[2];
   // Active keycodes of the primary and secondary keys
   uint8_t keycodes[2];
+  // Index of the last pressed key
+  uint8_t last_index;
 } ak_state_null_bind_t;
 
 //--------------------------------------------------------------------+
 // Null Bind API
 //--------------------------------------------------------------------+
-
-/**
- * @brief Reset the state of a Null Bind key
- *
- * @param state Null Bind state
- *
- * @return None
- */
-void advanced_key_null_bind_reset_state(ak_state_null_bind_t *state);
 
 /**
  * @brief Process a Null Bind key event

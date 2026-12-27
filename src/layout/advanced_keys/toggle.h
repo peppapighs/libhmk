@@ -45,26 +45,6 @@ typedef struct {
 //--------------------------------------------------------------------+
 
 /**
- * @brief Reset the state of a Toggle key
- *
- * @param state Toggle state
- *
- * @return None
- */
-void advanced_key_toggle_reset_state(ak_state_toggle_t *state);
-
-/**
- * @brief Release any keycodes that are registered by a Toggle key
- *
- * @param ak Advanced key configuration
- * @param state Toggle state
- *
- * @return None
- */
-void advanced_key_toggle_clear(const advanced_key_t *ak,
-                               ak_state_toggle_t *state);
-
-/**
  * @brief Process a Toggle key event
  *
  * @param ak Advanced key configuration

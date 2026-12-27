@@ -24,25 +24,16 @@
 //--------------------------------------------------------------------+
 
 typedef struct {
-  // Whether each key binding is registered
-  bool is_pressed[NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS];
   // Whether the key is bottomed out
   bool is_bottomed_out;
+  // Whether the key was already bottomed out when it was pressed, and the
+  // bottom-out event is not processed yet
+  bool is_bottom_out_deferred;
 } ak_state_dynamic_keystroke_t;
 
 //--------------------------------------------------------------------+
 // Dynamic Keystroke API
 //--------------------------------------------------------------------+
-
-/**
- * @brief Reset the state of a Dynamic Keystroke key
- *
- * @param state Dynamic Keystroke state
- *
- * @return None
- */
-void advanced_key_dynamic_keystroke_reset_state(
-    ak_state_dynamic_keystroke_t *state);
 
 /**
  * @brief Process a Dynamic Keystroke key event

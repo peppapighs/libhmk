@@ -16,19 +16,7 @@
 #include "layout/advanced_keys/toggle.h"
 
 #include "hardware/hardware.h"
-#include "layout/layout.h"
-
-void advanced_key_toggle_reset_state(ak_state_toggle_t *state) {
-  state->since = 0;
-  state->stage = TOGGLE_STAGE_NONE;
-  state->is_toggled = false;
-}
-
-void advanced_key_toggle_clear(const advanced_key_t *ak,
-                               ak_state_toggle_t *state) {
-  if (state->stage != TOGGLE_STAGE_NONE || state->is_toggled)
-    layout_unregister(ak->key, ak->toggle.keycode);
-}
+#include "layout/key_actions.h"
 
 void advanced_key_toggle(const advanced_key_t *ak, ak_state_toggle_t *state,
                          const advanced_key_event_t *event) {
@@ -36,7 +24,7 @@ void advanced_key_toggle(const advanced_key_t *ak, ak_state_toggle_t *state,
 
   switch (event->type) {
   case AK_EVENT_TYPE_PRESS:
-    layout_register(event->key, toggle->keycode);
+    // Update the state first since the keycode may change the profile.
     state->is_toggled = !state->is_toggled;
     if (state->is_toggled) {
       state->since = timer_read();
@@ -44,11 +32,12 @@ void advanced_key_toggle(const advanced_key_t *ak, ak_state_toggle_t *state,
     } else
       // If the key is toggled off, we use the normal key behavior.
       state->stage = TOGGLE_STAGE_NORMAL;
+    key_action_press(ak, event->key, toggle->keycode);
     break;
 
   case AK_EVENT_TYPE_RELEASE:
     if (!state->is_toggled)
-      layout_unregister(event->key, toggle->keycode);
+      key_action_release(ak, event->key, toggle->keycode);
     state->stage = TOGGLE_STAGE_NONE;
     break;
 

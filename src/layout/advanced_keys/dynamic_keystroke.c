@@ -17,69 +17,81 @@
 
 #include "keycodes.h"
 #include "layout/deferred_actions.h"
-#include "layout/layout.h"
+#include "layout/key_actions.h"
 #include "matrix/matrix.h"
 
-void advanced_key_dynamic_keystroke_reset_state(
-    ak_state_dynamic_keystroke_t *state) {
-  for (uint32_t i = 0; i < NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS; i++)
-    state->is_pressed[i] = false;
-  state->is_bottomed_out = false;
+static void advanced_key_dynamic_keystroke_run_actions(const advanced_key_t *ak,
+                                                       uint8_t event_type) {
+  const dynamic_keystroke_t *dks = &ak->dynamic_keystroke;
+  // We arrange the event types so that we can use the event type as an index
+  // to the bitmap.
+  const uint8_t shift = (event_type - AK_EVENT_TYPE_PRESS) * 2;
+
+  // All actions except for `DKS_ACTION_HOLD` require the keycode to be released
+  // first.
+  for (uint32_t i = 0; i < NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS; i++) {
+    if (((dks->bitmap[i] >> shift) & 3) != DKS_ACTION_HOLD)
+      key_action_release(ak, ak->key, dks->keycodes[i]);
+  }
+
+  // The report may have been modified in the previous step so we defer the
+  // presses to the next matrix scan.
+  for (uint32_t i = 0; i < NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS; i++) {
+    const uint8_t action = (dks->bitmap[i] >> shift) & 3;
+
+    if (dks->keycodes[i] == KC_NO)
+      continue;
+
+    if (action == DKS_ACTION_TAP ||
+        // There is no other event to release the keycode.
+        (action == DKS_ACTION_PRESS && event_type == AK_EVENT_TYPE_RELEASE))
+      deferred_action_push(DEFERRED_ACTION_TYPE_TAP, ak, ak->key,
+                           dks->keycodes[i]);
+    else if (action == DKS_ACTION_PRESS)
+      deferred_action_push(DEFERRED_ACTION_TYPE_PRESS, ak, ak->key,
+                           dks->keycodes[i]);
+  }
 }
 
 void advanced_key_dynamic_keystroke(const advanced_key_t *ak,
                                     ak_state_dynamic_keystroke_t *state,
                                     const advanced_key_event_t *event) {
-  static deferred_action_t deferred_action = {0};
+  bool is_bottomed_out = (key_matrix[event->key].distance >=
+                          ak->dynamic_keystroke.bottom_out_point);
 
-  const dynamic_keystroke_t *dks = &ak->dynamic_keystroke;
+  switch (event->type) {
+  case AK_EVENT_TYPE_PRESS:
+    // Disable Rapid Trigger when the key is bound with Dynamic Keystroke
+    matrix_disable_rapid_trigger(event->key, true);
+    advanced_key_dynamic_keystroke_run_actions(ak, AK_EVENT_TYPE_PRESS);
+    // If the key is already bottomed out, the event is processed in the next
+    // matrix scan, so that the actions are performed in order.
+    state->is_bottomed_out = false;
+    state->is_bottom_out_deferred = is_bottomed_out;
+    break;
 
-  const bool is_bottomed_out =
-      (key_matrix[event->key].distance >= dks->bottom_out_point);
-  uint8_t event_type = event->type;
+  case AK_EVENT_TYPE_HOLD:
+    is_bottomed_out |= state->is_bottom_out_deferred;
+    state->is_bottom_out_deferred = false;
+    if (is_bottomed_out == state->is_bottomed_out)
+      break;
+    state->is_bottomed_out = is_bottomed_out;
+    advanced_key_dynamic_keystroke_run_actions(
+        ak, is_bottomed_out ? AK_EVENT_TYPE_BOTTOM_OUT
+                            : AK_EVENT_TYPE_RELEASE_FROM_BOTTOM_OUT);
+    break;
 
-  if (is_bottomed_out & !state->is_bottomed_out)
-    event_type = AK_EVENT_TYPE_BOTTOM_OUT;
-  else if ((event_type != AK_EVENT_TYPE_RELEASE) & !is_bottomed_out &
-           state->is_bottomed_out)
+  case AK_EVENT_TYPE_RELEASE:
     // Key release is prioritized over release from bottom out.
-    event_type = AK_EVENT_TYPE_RELEASE_FROM_BOTTOM_OUT;
-  state->is_bottomed_out = is_bottomed_out;
+    matrix_disable_rapid_trigger(event->key, false);
+    if (state->is_bottom_out_deferred)
+      // There was no hold event before the release.
+      advanced_key_dynamic_keystroke_run_actions(ak, AK_EVENT_TYPE_BOTTOM_OUT);
+    key_action_release_advanced_key(ak);
+    advanced_key_dynamic_keystroke_run_actions(ak, AK_EVENT_TYPE_RELEASE);
+    break;
 
-  if (event_type == AK_EVENT_TYPE_HOLD)
-    // Nothing to do for hold events
-    return;
-
-  // Disable Rapid Trigger when the key is bound with Dynamic Keystroke
-  matrix_disable_rapid_trigger(event->key, event_type != AK_EVENT_TYPE_RELEASE);
-  for (uint32_t i = 0; i < NUM_DYNAMIC_KEYSTROKE_MAX_BINDINGS; i++) {
-    const uint8_t keycode = dks->keycodes[i];
-    // We arrange the event types so that we can use the event type as an index
-    // to the bitmap.
-    const uint8_t action =
-        (dks->bitmap[i] >> ((event_type - AK_EVENT_TYPE_PRESS) * 2)) & 3;
-
-    if (keycode == KC_NO || action == DKS_ACTION_HOLD)
-      continue;
-
-    if (state->is_pressed[i]) {
-      // All actions except for `DKS_ACTION_HOLD` require the key to be
-      // unregistered first if it was registered.
-      layout_unregister(event->key, keycode);
-      state->is_pressed[i] = false;
-    }
-
-    if ((action == DKS_ACTION_PRESS) | (action == DKS_ACTION_TAP)) {
-      // The report may have been modified in the previous step so we defer
-      // the actual DKS action to the next matrix scan.
-      deferred_action = (deferred_action_t){
-          .type = action == DKS_ACTION_PRESS ? DEFERRED_ACTION_TYPE_PRESS
-                                             : DEFERRED_ACTION_TYPE_TAP,
-          .key = event->key,
-          .keycode = keycode,
-      };
-      state->is_pressed[i] = (deferred_action_push(&deferred_action) &
-                              (action == DKS_ACTION_PRESS));
-    }
+  default:
+    break;
   }
 }

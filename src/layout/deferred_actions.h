@@ -16,32 +16,31 @@
 #pragma once
 
 #include "common.h"
-#include "lib/macros.h"
+#include "storage/eeconfig_types.h"
 
 //--------------------------------------------------------------------+
 // Deferred Actions
 //--------------------------------------------------------------------+
 
 #if !defined(MAX_DEFERRED_ACTIONS)
-// Maximum number of deferred actions for each matrix scan
-#define MAX_DEFERRED_ACTIONS 16
+// Maximum number of deferred actions of all the keys
+#define MAX_DEFERRED_ACTIONS 32
 #endif
-
-_Static_assert(M_IS_POWER_OF_TWO(MAX_DEFERRED_ACTIONS),
-               "MAX_DEFERRED_ACTIONS must be a power of two");
 
 // Deferred action type
 typedef enum {
-  DEFERRED_ACTION_TYPE_NONE = 0,
-  DEFERRED_ACTION_TYPE_PRESS,
+  DEFERRED_ACTION_TYPE_PRESS = 0,
   DEFERRED_ACTION_TYPE_RELEASE,
   DEFERRED_ACTION_TYPE_TAP,
-  DEFERRED_ACTION_TYPE_COUNT,
+  DEFERRED_ACTION_TYPE_PRESS_DONE,
+  DEFERRED_ACTION_TYPE_RELEASE_DONE,
 } deferred_action_type_t;
 
 // Deferred action. The action will be deferred to the next matrix scan. This is
 // necessary to implement features like tapping keys and DKS.
 typedef struct {
+  // Advanced key that performs the action
+  const advanced_key_t *ak;
   // Action to perform
   uint8_t type;
   // Key index
@@ -64,19 +63,55 @@ typedef struct {
 void deferred_action_init(void);
 
 /**
- * @brief Push a deferred action to the stack
+ * @brief Push a deferred action to the queue
  *
- * The action may not be pushed if the stack is locked or full. The stack is
- * locked if it is being processed.
+ * @param type Deferred action type
+ * @param ak Advanced key configuration
+ * @param key Key index
+ * @param keycode Keycode
  *
- * @param action Deferred action
- *
- * @return true if the action was pushed, false otherwise
+ * @return true if the action was pushed, false if the queue is full
  */
-bool deferred_action_push(const deferred_action_t *action);
+bool deferred_action_push(uint8_t type, const advanced_key_t *ak, uint8_t key,
+                          uint8_t keycode);
 
 /**
- * @brief Process all deferred actions and clear the stack
+ * @brief Check whether there is a deferred action of a key and keycode
+ *
+ * @param ak Advanced key configuration
+ * @param key Key index
+ * @param keycode Keycode
+ *
+ * @return true if there is a deferred action, false otherwise
+ */
+bool deferred_action_is_pending(const advanced_key_t *ak, uint8_t key,
+                                uint8_t keycode);
+
+/**
+ * @brief Release a keycode after its last deferred action
+ *
+ * There must be a deferred action of the key and keycode.
+ *
+ * @param ak Advanced key configuration
+ * @param key Key index
+ * @param keycode Keycode
+ *
+ * @return None
+ */
+void deferred_action_release(const advanced_key_t *ak, uint8_t key,
+                             uint8_t keycode);
+
+/**
+ * @brief Release every keycode that will be pressed by an advanced key
+ *
+ * @param ak Advanced key configuration
+ *
+ * @return None
+ */
+void deferred_action_release_all(const advanced_key_t *ak);
+
+/**
+ * @brief Process all deferred actions
  *
  * @return None
  */

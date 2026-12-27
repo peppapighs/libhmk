@@ -57,8 +57,9 @@ void advanced_key_init(void);
 /**
  * @brief Clear advanced key states
  *
- * This function clears the advanced key states. It should be called before the
- * profile changes or the advanced keys are updated.
+ * This function releases the keycodes held by the advanced keys, and clears the
+ * advanced key states. It should be called before the profile changes or the
+ * advanced keys are updated.
  *
  * @return None
  */
@@ -72,6 +73,14 @@ void advanced_key_clear(void);
  * @return None
  */
 void advanced_key_process(const advanced_key_event_t *event);
+
+/**
+ * @brief Perform the hold action of the Tap-Hold keys that have hold on other
+ * key press enabled
+ *
+ * @return true if there was a hold action, false otherwise
+ */
+bool advanced_key_perform_hold_on_other_key_press(void);
 
 /**
  * @brief Advanced key tick

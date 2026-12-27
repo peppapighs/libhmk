@@ -43,26 +43,6 @@ typedef struct {
 //--------------------------------------------------------------------+
 
 /**
- * @brief Reset the state of a Tap-Hold key
- *
- * @param state Tap-Hold state
- *
- * @return None
- */
-void advanced_key_tap_hold_reset_state(ak_state_tap_hold_t *state);
-
-/**
- * @brief Release any keycodes that are registered by a Tap-Hold key
- *
- * @param ak Advanced key configuration
- * @param state Tap-Hold state
- *
- * @return None
- */
-void advanced_key_tap_hold_clear(const advanced_key_t *ak,
-                                 ak_state_tap_hold_t *state);
-
-/**
  * @brief Process a Tap-Hold key event
  *
  * @param ak Advanced key configuration
@@ -73,6 +53,17 @@ void advanced_key_tap_hold_clear(const advanced_key_t *ak,
  */
 void advanced_key_tap_hold(const advanced_key_t *ak, ak_state_tap_hold_t *state,
                            const advanced_key_event_t *event);
+
+/**
+ * @brief Perform the hold action if hold on other key press is enabled
+ *
+ * @param ak Advanced key configuration
+ * @param state Tap-Hold state
+ *
+ * @return true if the hold action was performed, false otherwise
+ */
+bool advanced_key_tap_hold_perform_hold_on_other_key_press(
+    const advanced_key_t *ak, ak_state_tap_hold_t *state);
 
 /**
  * @brief Tap-Hold tick

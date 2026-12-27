@@ -16,13 +16,8 @@
 #include "layout/advanced_keys/null_bind.h"
 
 #include "keycodes.h"
-#include "layout/layout.h"
+#include "layout/key_actions.h"
 #include "matrix/matrix.h"
-
-void advanced_key_null_bind_reset_state(ak_state_null_bind_t *state) {
-  state->is_pressed[0] = state->is_pressed[1] = false;
-  state->keycodes[0] = state->keycodes[1] = KC_NO;
-}
 
 void advanced_key_null_bind(const advanced_key_t *ak,
                             ak_state_null_bind_t *state,
@@ -39,12 +34,13 @@ void advanced_key_null_bind(const advanced_key_t *ak,
   switch (event->type) {
   case AK_EVENT_TYPE_PRESS:
     state->keycodes[index] = event->keycode;
+    state->last_index = index;
     break;
 
   case AK_EVENT_TYPE_RELEASE:
     if (state->is_pressed[index]) {
       // Also release the key if it is registered
-      layout_unregister(keys[index], state->keycodes[index]);
+      key_action_release(ak, keys[index], state->keycodes[index]);
       state->is_pressed[index] = false;
     }
     state->keycodes[index] = KC_NO;
@@ -70,9 +66,10 @@ void advanced_key_null_bind(const advanced_key_t *ak,
       // Always compare the distance, regardless of the event type. If there is
       // a tie between the travel distances, the last pressed key is
       // prioritized.
-      is_pressed[index] = key_matrix[keys[index]].distance >=
-                          key_matrix[keys[index ^ 1]].distance;
-      is_pressed[index ^ 1] = !is_pressed[index];
+      const uint8_t last_index = state->last_index;
+      is_pressed[last_index] = key_matrix[keys[last_index]].distance >=
+                               key_matrix[keys[last_index ^ 1]].distance;
+      is_pressed[last_index ^ 1] = !is_pressed[last_index];
     } else if (event->type == AK_EVENT_TYPE_PRESS) {
       // Other behaviors only require comparison on press events.
       is_pressed[index] =
@@ -95,10 +92,13 @@ void advanced_key_null_bind(const advanced_key_t *ak,
   // Bind resolution.
   for (uint32_t i = 0; i < 2; i++) {
     if (is_pressed[i] & !state->is_pressed[i]) {
-      layout_register(keys[i], state->keycodes[i]);
       state->is_pressed[i] = true;
+      key_action_press(ak, keys[i], state->keycodes[i]);
+      if (!state->is_pressed[i])
+        // The keycode changed the profile, which cleared the state.
+        return;
     } else if (!is_pressed[i] & state->is_pressed[i]) {
-      layout_unregister(keys[i], state->keycodes[i]);
+      key_action_release(ak, keys[i], state->keycodes[i]);
       state->is_pressed[i] = false;
     }
   }
