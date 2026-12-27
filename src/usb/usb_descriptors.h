@@ -126,6 +126,7 @@ extern uint8_t desc_other_speed_config[];
 #endif
 extern const char *const desc_strings[];
 extern const uint8_t desc_bos[];
+extern const uint8_t desc_bos_no_xinput[];
 extern const uint8_t desc_ms_os_20[];
 
 /**
@@ -133,7 +134,8 @@ extern const uint8_t desc_ms_os_20[];
  * configuration
  *
  * @param dst Buffer to write to
+ * @param speed USB speed of this descriptor
  *
  * @return None
  */
-void generate_desc_configuration(uint8_t *dst);
+void generate_desc_configuration(uint8_t *dst, tusb_speed_t speed);

@@ -113,6 +113,8 @@ static uint16_t analog_states[10];
 #define ANALOG_STATE(button) analog_states[(button) - GP_BUTTON_LS_UP]
 
 static xinput_report_t report = {.report_size = sizeof(xinput_report_t)};
+// Last report sent to the host
+static xinput_report_t last_report = {.report_size = sizeof(xinput_report_t)};
 
 void xinput_init(void) {}
 
@@ -154,8 +156,6 @@ static void xinput_release_buttons(void) {
 }
 
 void xinput_task(void) {
-  static xinput_report_t last_report = {.report_size = sizeof(xinput_report_t)};
-
   if (report.buttons != 0)
     xinput_release_buttons();
 
@@ -244,32 +244,33 @@ void xinput_task(void) {
       report.joysticks[i] = -joystick_state;
   }
 
-  if (tud_ready() && endpoint_in != 0 && !usbd_edpt_busy(0, endpoint_in) &&
+  if (tud_ready() && endpoint_in != 0 &&
       // Only send report if it has changed
-      memcmp(&report, &last_report, sizeof(xinput_report_t)) != 0) {
-    usbd_edpt_claim(0, endpoint_in);
-    usbd_edpt_xfer(0, endpoint_in, (uint8_t *)&report, sizeof(xinput_report_t),
-                   false);
-    usbd_edpt_release(0, endpoint_in);
+      memcmp(&report, &last_report, sizeof(xinput_report_t)) != 0 &&
+      usbd_edpt_claim(0, endpoint_in) &&
+      usbd_edpt_xfer(0, endpoint_in, (uint8_t *)&report,
+                     sizeof(xinput_report_t), false))
     // Update the last report to the current one
     memcpy(&last_report, &report, sizeof(xinput_report_t));
-  }
 
   // Reset analog states for the next scan
   memset(analog_states, 0, sizeof(analog_states));
+}
+
+void xinput_usb_reset_cb(void) {
+  endpoint_in = 0;
+  endpoint_out = 0;
+  // After a reset, the host assumes that nothing is pressed.
+  last_report = (xinput_report_t){.report_size = sizeof(xinput_report_t)};
 }
 
 //---------------------------------------------------------------------+
 // XInput Driver
 //---------------------------------------------------------------------+
 
-static void xinput_driver_init(void) {}
-
-static void xinput_driver_reset(uint8_t rhport) {}
-
-static uint16_t xinput_driver_open(uint8_t rhport,
-                                   const tusb_desc_interface_t *desc_intf,
-                                   uint16_t max_len) {
+uint16_t xinput_driver_open(uint8_t rhport,
+                            const tusb_desc_interface_t *desc_intf,
+                            uint16_t max_len) {
   if (desc_intf->bInterfaceClass == TUSB_CLASS_VENDOR_SPECIFIC &&
       desc_intf->bInterfaceSubClass == XINPUT_SUBCLASS_DEFAULT &&
       desc_intf->bInterfaceProtocol == XINPUT_PROTOCOL_DEFAULT) {
@@ -284,23 +285,16 @@ static uint16_t xinput_driver_open(uint8_t rhport,
   return 0;
 }
 
-static bool
-xinput_driver_control_xfer_cb(uint8_t rhport, uint8_t stage,
-                              tusb_control_request_t const *request) {
+bool xinput_driver_control_xfer_cb(uint8_t rhport, uint8_t stage,
+                                   const tusb_control_request_t *request) {
   return true;
 }
 
-static bool xinput_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr,
-                                  xfer_result_t result,
-                                  uint32_t xferred_bytes) {
+bool xinput_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr,
+                           xfer_result_t result, uint32_t xferred_bytes) {
+  if (ep_addr == endpoint_in && result != XFER_RESULT_SUCCESS)
+    // Never equal to a report, so that the report is sent again
+    last_report.report_size = 0;
+
   return true;
 }
-
-const usbd_class_driver_t xinput_driver = {
-    .init = xinput_driver_init,
-    .reset = xinput_driver_reset,
-    .open = xinput_driver_open,
-    .control_xfer_cb = xinput_driver_control_xfer_cb,
-    .xfer_cb = xinput_driver_xfer_cb,
-    .sof = NULL,
-};

@@ -84,9 +84,6 @@ _Static_assert(sizeof(xinput_report_t) == 20,
 // XInput API
 //--------------------------------------------------------------------+
 
-// Class driver for TinyUSB
-extern const usbd_class_driver_t xinput_driver;
-
 /**
  * @brief Initialize the XInput module
  *
@@ -109,3 +106,24 @@ void xinput_process(uint8_t key);
  * @return None
  */
 void xinput_task(void);
+
+/**
+ * @brief USB reset callback
+ *
+ * The state of the gamepad will be reported again.
+ *
+ * @return None
+ */
+void xinput_usb_reset_cb(void);
+
+//--------------------------------------------------------------------+
+// XInput Driver
+//--------------------------------------------------------------------+
+
+uint16_t xinput_driver_open(uint8_t rhport,
+                            const tusb_desc_interface_t *desc_intf,
+                            uint16_t max_len);
+bool xinput_driver_control_xfer_cb(uint8_t rhport, uint8_t stage,
+                                   const tusb_control_request_t *request);
+bool xinput_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr,
+                           xfer_result_t result, uint32_t xferred_bytes);

@@ -55,7 +55,8 @@ void board_usb_suspend(void);
 /**
  * @brief Resume the USB peripheral
  *
- * This function should be called by `tud_resume_cb()`.
+ * This function should be called by `tud_resume_cb()`, on a USB reset, and
+ * before waking up the host.
  *
  * @return None
  */

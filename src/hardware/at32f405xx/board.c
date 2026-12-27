@@ -167,8 +167,11 @@ void board_driver_init(void) {
 }
 
 void board_usb_suspend(void) {
-  // Stop PHY clock on suspend to save power
-  usb_stop_phy_clk(otg_global);
+  __disable_irq();
+  // Stop PHY clock on suspend to save power, unless the host is active again
+  if (usb_suspend_status_get(otg_global) == SET)
+    usb_stop_phy_clk(otg_global);
+  __enable_irq();
 }
 
 void board_usb_resume(void) { usb_open_phy_clk(otg_global); }
@@ -182,6 +185,15 @@ void board_usb_resume(void) { usb_open_phy_clk(otg_global); }
 // complete. This caused TinyUSB internal state to get stuck in a suspend state.
 // The issue was fixed in https://github.com/hathach/tinyusb/pull/3319.
 
-void OTGFS1_IRQHandler(void) { tud_int_handler(0); }
+// The host may reset the bus without resuming it first, so every interrupt
+// opens the PHY clock.
 
-void OTGHS_IRQHandler(void) { tud_int_handler(1); }
+void OTGFS1_IRQHandler(void) {
+  board_usb_resume();
+  tud_int_handler(0);
+}
+
+void OTGHS_IRQHandler(void) {
+  board_usb_resume();
+  tud_int_handler(1);
+}

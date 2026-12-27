@@ -128,7 +128,7 @@ const tusb_desc_device_qualifier_t desc_device_qualifier = {
 };
 
 // Other speed configuration descriptor for USB HS. Same as the main
-// configuration descriptor
+// configuration descriptor, except for the polling interval
 uint8_t desc_other_speed_config[CONFIG_TOTAL_LEN];
 #endif
 
@@ -156,6 +156,20 @@ const uint8_t desc_bos[] = {
     // Microsoft OS 2.0 descriptor
     TUD_BOS_MS_OS_20_DESCRIPTOR(MS_OS_20_DESC_LEN, MS_OS_20_VENDOR_CODE),
 };
+
+#define BOS_NO_XINPUT_TOTAL_LEN (TUD_BOS_DESC_LEN + 7)
+
+// BOS descriptor without the Microsoft OS 2.0 descriptor, which describes the
+// XInput interface. Windows rejects a BOS descriptor without any capability.
+const uint8_t desc_bos_no_xinput[] = {
+    // Total length of the BOS descriptor
+    TUD_BOS_DESCRIPTOR(BOS_NO_XINPUT_TOTAL_LEN, 1),
+    // USB 2.0 extension descriptor, without link power management
+    7, TUSB_DESC_DEVICE_CAPABILITY, DEVICE_CAPABILITY_USB20_EXTENSION,
+    U32_TO_U8S_LE(0)};
+
+_Static_assert(M_ARRAY_SIZE(desc_bos_no_xinput) == BOS_NO_XINPUT_TOTAL_LEN,
+               "Invalid BOS descriptor size");
 
 // Microsoft OS 2.0 descriptor
 const uint8_t desc_ms_os_20[] = {
@@ -225,7 +239,7 @@ const uint8_t desc_ms_os_20[] = {
 _Static_assert(M_ARRAY_SIZE(desc_ms_os_20) == MS_OS_20_DESC_LEN,
                "Invalid Microsoft OS 2.0 descriptor size");
 
-void generate_desc_configuration(uint8_t *dst) {
+void generate_desc_configuration(uint8_t *dst, tusb_speed_t speed) {
   uint8_t num_interfaces = USB_ITF_COUNT;
   uint16_t total_length = CONFIG_TOTAL_LEN;
   if (!eeconfig->options.xinput_enabled) {
@@ -236,12 +250,10 @@ void generate_desc_configuration(uint8_t *dst) {
   }
 
   uint8_t polling_interval = 1;
-#if defined(BOARD_USB_HS)
-  if (!eeconfig->options.high_polling_rate_enabled)
+  if (speed == TUSB_SPEED_HIGH && !eeconfig->options.high_polling_rate_enabled)
     // If high polling rate is not enabled, use 1kHz polling rate = 2^(4 - 1) =
     // 8 frames for USB HS instead.
     polling_interval = 4;
-#endif
 
   const uint8_t src[] = {
       // Configuration descriptor header. Request maximum 500mA for the device

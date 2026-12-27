@@ -22,8 +22,14 @@
 //--------------------------------------------------------------------+
 
 #if !defined(HID_WAKEUP_TIMEOUT)
-// Maximum time in milliseconds to wait for the host to resume after waking it up
+// Maximum time in milliseconds to wait for the host to resume after waking it
+// up
 #define HID_WAKEUP_TIMEOUT 100
+#endif
+
+#if !defined(HID_SEND_TIMEOUT)
+// Maximum time in milliseconds to wait for the host to read the last report
+#define HID_SEND_TIMEOUT 50
 #endif
 
 //--------------------------------------------------------------------+
@@ -40,8 +46,7 @@ void hid_init(void);
 /**
  * @brief HID task
  *
- * This function sends the reports that could not be sent while the host was
- * suspended.
+ * This function sends the reports that `hid_send_reports()` could not send.
  *
  * @return None
  */
@@ -68,19 +73,43 @@ void hid_keycode_remove(uint8_t keycode);
 /**
  * @brief Send all HID reports
  *
- * This function will block until the device is ready to send the reports. If the
- * host is suspended, it will try to wake up the host. If the host does not
- * resume, the reports will be sent by `hid_task()` once it does.
+ * This function will block until the host has read the last reports, but no
+ * longer than `HID_SEND_TIMEOUT`. If the host is suspended, it will try to wake
+ * up the host. The reports that could not be sent will be sent by `hid_task()`
+ * once the host is ready.
  *
  * @return None
  */
 void hid_send_reports(void);
 
 /**
- * @brief Find the next available report and send it
+ * @brief USB reset callback
  *
- * @param starting_report_id The report ID to start searching from
+ * The keys that are still held will be reported again.
  *
  * @return None
  */
-void hid_send_hid_report(uint8_t starting_report_id);
+void hid_usb_reset_cb(void);
+
+/**
+ * @brief Report complete callback
+ *
+ * This function should be called by `tud_hid_report_complete_cb()`.
+ *
+ * @param instance HID instance
+ * @param report Report that the host has read
+ *
+ * @return None
+ */
+void hid_report_complete_cb(uint8_t instance, const uint8_t *report);
+
+/**
+ * @brief Report failed callback
+ *
+ * This function should be called by `tud_hid_report_failed_cb()`.
+ *
+ * @param instance HID instance
+ *
+ * @return None
+ */
+void hid_report_failed_cb(uint8_t instance);
