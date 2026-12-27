@@ -77,7 +77,10 @@ bool eeconfig_reset(void) {
   // We must not perform any action here that requires reading from
   // the configuration as it may be in an invalid state.
   bool status = true;
-  EECONFIG_WRITE_LOCAL(magic_start, EECONFIG_MAGIC_START);
+  // Invalidate the configuration first. If the reset fails, or finishes
+  // partially, the configuration will remain invalid and the system will
+  // attempt to reset it again on the next boot.
+  EECONFIG_WRITE_LOCAL(magic_start, FLASH_EMPTY_VAL);
   EECONFIG_WRITE_LOCAL(version, EECONFIG_VERSION);
   status &= EECONFIG_WRITE(calibration, &default_calibration);
   status &= EECONFIG_WRITE(bottom_out_threshold, bottom_out_threshold);
@@ -87,6 +90,7 @@ bool eeconfig_reset(void) {
   for (uint32_t i = 0; i < NUM_PROFILES; i++)
     status &= eeconfig_write_default_profile(i);
   EECONFIG_WRITE_LOCAL(magic_end, EECONFIG_MAGIC_END);
+  EECONFIG_WRITE_LOCAL(magic_start, EECONFIG_MAGIC_START);
 
   return status;
 }
