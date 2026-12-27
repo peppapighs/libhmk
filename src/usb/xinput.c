@@ -15,7 +15,6 @@
 
 #include "usb/xinput.h"
 
-#include "lib/bitmap.h"
 #include "lib/macros.h"
 #include "lib/usqrt.h"
 #include "matrix/matrix.h"
@@ -102,9 +101,10 @@ static const uint8_t joystick_axes[][2] = {
 static uint8_t endpoint_in;
 static uint8_t endpoint_out;
 
-// We track key press states independently of the layout module in case
-// layout processing is disabled for some keys.
-static bitmap_t key_press_states[] = MAKE_BITMAP(NUM_KEYS);
+// Gamepad button held by each key. The configuration and the layer may change
+// while the keys are pressed, so we need to remember the button we pressed
+// to release it correctly.
+static uint8_t active_buttons[NUM_KEYS];
 // Track maximum analog values for analog buttons
 // (2 joysticks * 4 directions + 2 triggers)
 static uint16_t analog_states[10];
@@ -125,17 +125,10 @@ void xinput_process(uint8_t key) {
 
   switch (keycode) {
   case GP_BUTTON_A ... GP_BUTTON_RB: {
-    const bool last_key_press = bitmap_get(key_press_states, key);
-
-    if (k->is_pressed & !last_key_press)
-      // Key press event
+    if (k->is_pressed && active_buttons[key] == GP_BUTTON_NONE) {
+      active_buttons[key] = keycode;
       report.buttons |= keycode_to_bm[keycode];
-    else if (!k->is_pressed & last_key_press)
-      // Key release event
-      report.buttons &= ~keycode_to_bm[keycode];
-
-    // Finally, update the key state
-    bitmap_set(key_press_states, key, k->is_pressed);
+    }
     break;
   }
   case GP_BUTTON_LS_UP ... GP_BUTTON_RT: {
@@ -149,8 +142,22 @@ void xinput_process(uint8_t key) {
   }
 }
 
+static void xinput_release_buttons(void) {
+  uint16_t buttons = 0;
+  for (uint32_t i = 0; i < NUM_KEYS; i++) {
+    if (!key_matrix[i].is_pressed)
+      active_buttons[i] = GP_BUTTON_NONE;
+    // Another key may still hold the same button
+    buttons |= keycode_to_bm[active_buttons[i]];
+  }
+  report.buttons = buttons;
+}
+
 void xinput_task(void) {
   static xinput_report_t last_report = {.report_size = sizeof(xinput_report_t)};
+
+  if (report.buttons != 0)
+    xinput_release_buttons();
 
   bool is_key_end_deadzone = false;
   // Update trigger states in the report
