@@ -112,8 +112,15 @@ bool wear_leveling_read(uint32_t addr, void *buf, uint32_t len);
 /**
  * @brief Write data to the virtual storage
  *
- * If the flash write fails, the cache is still updated, but the changes are
- * lost after a reboot.
+ * If the write fails, either all or none of the changes are kept.
+ *
+ * If the flash write fails and `WL_DUAL_BANK` is defined, we consolidate the
+ * cache into the other bank instead. If that also fails, or if `WL_DUAL_BANK`
+ * is not defined, we stop using the flash until the next reboot. The cache is
+ * still updated, but the changes may be lost after the reboot.
+ *
+ * If `WL_DUAL_BANK` is not defined, the entire virtual storage is lost if the
+ * write fails while consolidating the cache.
  *
  * @param addr Address to write to
  * @param buf Buffer to write from

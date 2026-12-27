@@ -227,10 +227,54 @@ static wear_leveling_status_t wear_leveling_consolidate_if_needed(void) {
 }
 
 /**
+ * @brief Get the number of words in the write log for a write
+ *
+ * @param len Length of the data in bytes
+ *
+ * @return Number of words
+ */
+static uint32_t wear_leveling_num_words(uint32_t len) {
+  // Only the last entry can have less than `WL_MAX_BYTES_PER_ENTRY` bytes.
+  const uint32_t last_len = len % WL_MAX_BYTES_PER_ENTRY;
+
+  return len / WL_MAX_BYTES_PER_ENTRY * 2 + (last_len > 0) +
+         (last_len > WL_FIRST_WORD_BYTES);
+}
+
+/**
+ * @brief Check whether the last write was interrupted
+ *
+ * The first word of a write is written last, so an interrupted write should
+ * have an empty word followed by some data.
+ *
+ * @param addr Address of the first empty word in the write log
+ *
+ * @return true if the last write was interrupted, false otherwise
+ */
+static bool wear_leveling_is_write_interrupted(uint32_t addr) {
+  // Only the data in the second word of an entry can be an empty word, so it is
+  // enough to check up to the end of the second entry.
+  for (uint32_t i = 0; i < 3; i++) {
+    uint32_t value;
+
+    addr += 4;
+    if (addr >= WL_BACKING_STORE_SIZE)
+      return false;
+    if (!wear_leveling_flash_read(addr, &value, 1) || value != FLASH_EMPTY_VAL)
+      return true;
+  }
+
+  return false;
+}
+
+/**
  * @brief Replay the write log
  *
  * This function replays the write log to update the cache with the latest
  * changes. The cache must be consolidated before calling this function.
+ *
+ * If we cannot append to the write log anymore, it is treated as full, so that
+ * the next write consolidates the cache.
  *
  * @return Wear leveling status
  */
@@ -245,9 +289,12 @@ static wear_leveling_status_t wear_leveling_replay_log(void) {
       status = WL_STATUS_FAILED;
       break;
     }
-    if (value == FLASH_EMPTY_VAL)
+    if (value == FLASH_EMPTY_VAL) {
       // No more entries in the write log
+      if (wear_leveling_is_write_interrupted(addr))
+        status = WL_STATUS_FAILED;
       break;
+    }
     addr += 4;
 
     wl_log_entry_t entry;
@@ -273,20 +320,41 @@ static wear_leveling_status_t wear_leveling_replay_log(void) {
     memcpy(wl_cache + entry.fields.addr, entry.fields.data, entry.fields.len);
   }
 
-  write_address = addr;
-  if (status == WL_STATUS_FAILED)
-    // If the replay failed, we stick with the current cache
-    status = wear_leveling_consolidate_force();
-  else
-    // Otherwise, we consolidate the cache if needed
-    status = wear_leveling_consolidate_if_needed();
+  // If the replay failed, we stick with the current cache
+  write_address = status == WL_STATUS_FAILED ? WL_BACKING_STORE_SIZE : addr;
 
   return status;
+}
+
+/**
+ * @brief Handle a failed flash write to the write log
+ *
+ * @return Wear leveling status
+ */
+static wear_leveling_status_t wear_leveling_handle_write_failure(void) {
+#if defined(WL_DUAL_BANK)
+  // The current bank stays valid until the other bank is consolidated.
+  return wear_leveling_consolidate_force();
+#else
+  // Consolidating the cache would erase the only bank. We keep the settings in
+  // it instead, and stop using the flash until the next reboot.
+  backing_store_available = false;
+
+  return WL_STATUS_FAILED;
+#endif
 }
 
 static wear_leveling_status_t
 wear_leveling_write_raw(uint32_t addr, const void *buf, uint32_t len) {
   const uint8_t *buf8 = buf;
+
+  if (write_address + wear_leveling_num_words(len) * 4 > WL_BACKING_STORE_SIZE)
+    // A write must not be split at the end of the write log. The changes have
+    // been applied to the cache so no need to continue the write operation.
+    return wear_leveling_consolidate_force();
+
+  const uint32_t first_address = write_address;
+  uint32_t first_word = FLASH_EMPTY_VAL;
 
   while (len > 0) {
     const uint32_t write_len = M_MIN(len, WL_MAX_BYTES_PER_ENTRY);
@@ -296,23 +364,31 @@ wear_leveling_write_raw(uint32_t addr, const void *buf, uint32_t len) {
     entry.fields.len = write_len;
     memcpy(entry.fields.data, buf8, write_len);
 
-    const uint32_t num_words = write_len > WL_FIRST_WORD_BYTES ? 2 : 1;
+    const uint32_t num_words = wear_leveling_num_words(write_len);
+    uint32_t start = 0;
 
-    if (write_address + num_words * 4 > WL_BACKING_STORE_SIZE)
-      // The entry must not be split at the end of the write log. If we
-      // consolidate the cache, the changes have been applied to the
-      // consolidated data so no need to continue the write operation.
-      return wear_leveling_consolidate_force();
+    if (write_address == first_address) {
+      // Skip the first word of the write
+      first_word = entry.raw[0];
+      start = 1;
+    }
 
     // Append the entry to the write log
-    if (!wear_leveling_flash_write(write_address, entry.raw, num_words))
-      return WL_STATUS_FAILED;
+    if (start < num_words &&
+        !wear_leveling_flash_write(write_address + start * 4, &entry.raw[start],
+                                   num_words - start))
+      return wear_leveling_handle_write_failure();
     write_address += num_words * 4;
 
     addr += write_len;
     buf8 += write_len;
     len -= write_len;
   }
+
+  // Write the first word at the very last step, so that the entries only become
+  // valid after this.
+  if (!wear_leveling_flash_write(first_address, &first_word, 1))
+    return wear_leveling_handle_write_failure();
 
   return WL_STATUS_OK;
 }
