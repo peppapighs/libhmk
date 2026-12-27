@@ -17,6 +17,10 @@
 
 #include "stm32f4xx_hal.h"
 
+#define FLASH_ERROR_FLAGS                                                      \
+  (FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR |                  \
+   FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR | FLASH_FLAG_RDERR)
+
 void flash_init(void) {}
 
 bool flash_erase(uint32_t sector) {
@@ -28,6 +32,7 @@ bool flash_erase(uint32_t sector) {
   bool success = true;
 
   HAL_FLASH_Unlock();
+  __HAL_FLASH_CLEAR_FLAG(FLASH_ERROR_FLAGS);
   erase.TypeErase = FLASH_TYPEERASE_SECTORS;
   erase.Banks = FLASH_BANK_1;
   erase.Sector = sector;
@@ -46,6 +51,7 @@ bool flash_write(uint32_t addr, const void *buf, uint32_t len) {
   const uint32_t *buf32 = buf;
 
   HAL_FLASH_Unlock();
+  __HAL_FLASH_CLEAR_FLAG(FLASH_ERROR_FLAGS);
   for (uint32_t i = 0; i < len; i++) {
     if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, FLASH_BASE + addr + i * 4,
                           buf32[i]) != HAL_OK) {

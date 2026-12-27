@@ -45,6 +45,7 @@ bool flash_write(uint32_t addr, const void *buf, uint32_t len) {
   const uint32_t *buf32 = buf;
 
   flash_unlock();
+  flash_flag_clear(FLASH_PRGMERR_FLAG | FLASH_EPPERR_FLAG);
   for (uint32_t i = 0; i < len; i++) {
     if (flash_word_program(FLASH_BASE + addr + i * 4, buf32[i]) !=
         FLASH_OPERATE_DONE) {
