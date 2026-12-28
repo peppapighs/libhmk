@@ -135,74 +135,72 @@ void matrix_scan(void) {
     if (!matrix_filter_update((uint8_t)i))
       continue;
 
-    const uint16_t new_adc_filtered = key_matrix[i].adc_filtered;
+    key_state_t *k = &key_matrix[i];
+    const uint16_t new_adc_filtered = k->adc_filtered;
     const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
 
     if (new_adc_filtered >=
-        key_matrix[i].adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)
+        k->adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)
       // Only update the bottom-out value if the new value is larger and the
       // difference is at least the calibration epsilon.
-      key_matrix[i].adc_bottom_out_value = new_adc_filtered;
+      k->adc_bottom_out_value = new_adc_filtered;
 
-    key_matrix[i].distance =
-        adc_to_distance(new_adc_filtered, key_matrix[i].adc_rest_value,
-                        key_matrix[i].adc_bottom_out_value);
+    k->distance = adc_to_distance(new_adc_filtered, k->adc_rest_value,
+                                  k->adc_bottom_out_value);
 
     if (bitmap_get(rapid_trigger_disabled, i) | (actuation->rt_down == 0)) {
-      key_matrix[i].key_dir = KEY_DIR_INACTIVE;
-      key_matrix[i].is_pressed =
-          key_matrix[i].distance > 0 &&
-          key_matrix[i].distance >= actuation->actuation_point;
+      k->key_dir = KEY_DIR_INACTIVE;
+      k->is_pressed =
+          k->distance > 0 && k->distance >= actuation->actuation_point;
     } else {
       const uint8_t reset_point =
           actuation->continuous ? 0 : actuation->actuation_point;
       const uint8_t rt_up =
           actuation->rt_up == 0 ? actuation->rt_down : actuation->rt_up;
 
-      switch (key_matrix[i].key_dir) {
+      switch (k->key_dir) {
       case KEY_DIR_INACTIVE:
-        if (key_matrix[i].distance > actuation->actuation_point) {
+        if (k->distance > actuation->actuation_point) {
           // Pressed down past actuation point
-          key_matrix[i].extremum = key_matrix[i].distance;
-          key_matrix[i].key_dir = KEY_DIR_DOWN;
-          key_matrix[i].is_pressed = true;
+          k->extremum = k->distance;
+          k->key_dir = KEY_DIR_DOWN;
+          k->is_pressed = true;
         } else
           // The key may have been pressed with another actuation point,
           // possibly from a different profile.
-          key_matrix[i].is_pressed = false;
+          k->is_pressed = false;
         break;
 
       case KEY_DIR_DOWN:
-        if (key_matrix[i].distance <= reset_point) {
+        if (k->distance <= reset_point) {
           // Released past reset point
-          key_matrix[i].extremum = key_matrix[i].distance;
-          key_matrix[i].key_dir = KEY_DIR_INACTIVE;
-          key_matrix[i].is_pressed = false;
-        } else if (key_matrix[i].distance + rt_up < key_matrix[i].extremum) {
+          k->extremum = k->distance;
+          k->key_dir = KEY_DIR_INACTIVE;
+          k->is_pressed = false;
+        } else if (k->distance + rt_up < k->extremum) {
           // Released by Rapid Trigger
-          key_matrix[i].extremum = key_matrix[i].distance;
-          key_matrix[i].key_dir = KEY_DIR_UP;
-          key_matrix[i].is_pressed = false;
-        } else if (key_matrix[i].distance > key_matrix[i].extremum)
+          k->extremum = k->distance;
+          k->key_dir = KEY_DIR_UP;
+          k->is_pressed = false;
+        } else if (k->distance > k->extremum)
           // Pressed down further
-          key_matrix[i].extremum = key_matrix[i].distance;
+          k->extremum = k->distance;
         break;
 
       case KEY_DIR_UP:
-        if (key_matrix[i].distance <= reset_point) {
+        if (k->distance <= reset_point) {
           // Released past reset point
-          key_matrix[i].extremum = key_matrix[i].distance;
-          key_matrix[i].key_dir = KEY_DIR_INACTIVE;
-          key_matrix[i].is_pressed = false;
-        } else if (key_matrix[i].extremum + actuation->rt_down <
-                   key_matrix[i].distance) {
+          k->extremum = k->distance;
+          k->key_dir = KEY_DIR_INACTIVE;
+          k->is_pressed = false;
+        } else if (k->extremum + actuation->rt_down < k->distance) {
           // Pressed by Rapid Trigger
-          key_matrix[i].extremum = key_matrix[i].distance;
-          key_matrix[i].key_dir = KEY_DIR_DOWN;
-          key_matrix[i].is_pressed = true;
-        } else if (key_matrix[i].distance < key_matrix[i].extremum)
+          k->extremum = k->distance;
+          k->key_dir = KEY_DIR_DOWN;
+          k->is_pressed = true;
+        } else if (k->distance < k->extremum)
           // Released further
-          key_matrix[i].extremum = key_matrix[i].distance;
+          k->extremum = k->distance;
         break;
 
       default:

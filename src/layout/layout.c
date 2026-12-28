@@ -234,6 +234,7 @@ static void layout_apply_requested_profile(void) {
 static bool layout_process_keys(void) {
   static advanced_key_event_t ak_event = {0};
 
+  const bool xinput_enabled = eeconfig->options.xinput_enabled;
   layout_layers_t layers = layout_get_layers();
   bool has_non_tap_hold_press = false;
 
@@ -241,7 +242,7 @@ static bool layout_process_keys(void) {
     const key_state_t *k = &key_matrix[i];
     const bool last_key_press = bitmap_get(key_press_states, i);
 
-    if ((layers.current_layer == 0) & eeconfig->options.xinput_enabled) {
+    if (xinput_enabled && layers.current_layer == 0) {
       // XInput key only applies to layer 0. We process it first since the
       // subsequent key processing may be skipped due to the gamepad options.
       if (CURRENT_PROFILE.gamepad_buttons[i] != GP_BUTTON_NONE) {
@@ -260,7 +261,10 @@ static bool layout_process_keys(void) {
         continue;
     }
 
-    if (k->is_pressed & !last_key_press) {
+    if (!k->is_pressed & !last_key_press)
+      continue;
+
+    if (!last_key_press) {
       // Key press event
       if ((layers.current_layer == 0) & bitmap_get(key_disabled, i))
         // Only keys in layer 0 can be disabled.
@@ -288,7 +292,7 @@ static bool layout_process_keys(void) {
         advanced_key_process(&ak_event);
       } else
         key_action_press(NULL, i, lookup.keycode);
-    } else if (!k->is_pressed & last_key_press) {
+    } else if (!k->is_pressed) {
       // Key release event
       const uint8_t ak_index = active_advanced_keys[i];
 
@@ -303,7 +307,7 @@ static bool layout_process_keys(void) {
         advanced_key_process(&ak_event);
       } else
         key_action_release_key(i);
-    } else if (k->is_pressed) {
+    } else {
       // Key hold event
       const uint8_t ak_index = active_advanced_keys[i];
 
