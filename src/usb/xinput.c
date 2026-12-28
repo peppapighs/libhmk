@@ -112,6 +112,10 @@ static uint16_t analog_states[10];
 // Access analog states using the button index
 #define ANALOG_STATE(button) analog_states[(button) - GP_BUTTON_LS_UP]
 
+// Report of a gamepad with nothing pressed
+static const xinput_report_t default_report = {
+    .report_size = sizeof(xinput_report_t),
+};
 static xinput_report_t report = {.report_size = sizeof(xinput_report_t)};
 // Last report sent to the host
 static xinput_report_t last_report = {.report_size = sizeof(xinput_report_t)};
@@ -156,6 +160,12 @@ static void xinput_release_buttons(void) {
 }
 
 void xinput_task(void) {
+  if (!eeconfig->options.xinput_enabled && report.buttons == 0 &&
+      memcmp(&last_report, &default_report, sizeof(xinput_report_t)) == 0)
+    // Early exist if nothing is pressed, and nothing has changed since the last
+    // report to avoid the computation below.
+    return;
+
   if (report.buttons != 0)
     xinput_release_buttons();
 
@@ -261,7 +271,7 @@ void xinput_usb_reset_cb(void) {
   endpoint_in = 0;
   endpoint_out = 0;
   // After a reset, the host assumes that nothing is pressed.
-  last_report = (xinput_report_t){.report_size = sizeof(xinput_report_t)};
+  last_report = default_report;
 }
 
 //---------------------------------------------------------------------+
