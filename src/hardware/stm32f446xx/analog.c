@@ -84,8 +84,42 @@ static volatile uint16_t adc_values[NUM_KEYS][ADC_NUM_READINGS];
 // Set to true when all the readings of each key are updated
 static volatile bool adc_updated[NUM_KEYS];
 
+// Current multiplexer input channel. Always zero if there are no multiplexers.
+static uint8_t current_mux_channel = 0;
+// Current reading index of the multiplexer input channel
+static uint8_t current_reading = 0;
+
 static void conversion_start(void) {
   HAL_ADC_Start_DMA(&adc_handle, (uint32_t *)adc_buffer, ADC_NUM_SCAN_INPUTS);
+}
+
+static void scan_next(void) {
+  current_reading = (current_reading + 1) % ADC_NUM_READINGS;
+  if (current_reading != 0) {
+    // Read the same multiplexer input channel again without any delay
+    conversion_start();
+    return;
+  }
+
+  current_mux_channel = (current_mux_channel + 1) % ADC_NUM_MUX_CHANNELS;
+  // We initialize all the ADC values when we have gone through all the
+  // multiplexer input channels.
+  adc_initialized |= (current_mux_channel == 0);
+
+#if ADC_NUM_MUX_SELECT_PINS > 0
+  // Set the multiplexer select pins
+  for (uint32_t i = 0; i < ADC_NUM_MUX_SELECT_PINS; i++)
+    HAL_GPIO_WritePin(mux_select_ports[i], mux_select_pins[i],
+                      (current_mux_channel >> i) & 1);
+#endif
+
+#if ADC_NUM_MUX_SELECT_PINS > 0 && ADC_SAMPLE_DELAY > 0
+  // Delay to allow the multiplexer outputs to settle
+  HAL_TIM_Base_Start_IT(&tim_handle);
+#else
+  // Immediately start the next conversion
+  conversion_start();
+#endif
 }
 
 void analog_init(void) {
@@ -220,9 +254,6 @@ void TIM1_UP_TIM10_IRQHandler(void) { HAL_TIM_IRQHandler(&tim_handle); }
 #endif
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-  static uint8_t current_mux_channel = 0;
-  static uint8_t current_reading = 0;
-
   if (hadc == &adc_handle) {
     for (uint32_t i = 0; i < ADC_NUM_SCAN_INPUTS; i++) {
       const uint16_t key = scan_matrix[0][current_mux_channel][i];
@@ -233,32 +264,7 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
       }
     }
 
-    current_reading = (current_reading + 1) % ADC_NUM_READINGS;
-    if (current_reading != 0) {
-      // Read the same multiplexer input channel again without any delay
-      conversion_start();
-      return;
-    }
-
-    current_mux_channel = (current_mux_channel + 1) % ADC_NUM_MUX_CHANNELS;
-    // We initialize all the ADC values when we have gone through all the
-    // multiplexer input channels.
-    adc_initialized |= (current_mux_channel == 0);
-
-#if ADC_NUM_MUX_SELECT_PINS > 0
-    // Set the multiplexer select pins
-    for (uint32_t i = 0; i < ADC_NUM_MUX_SELECT_PINS; i++)
-      HAL_GPIO_WritePin(mux_select_ports[i], mux_select_pins[i],
-                        (current_mux_channel >> i) & 1);
-#endif
-
-#if ADC_NUM_MUX_SELECT_PINS > 0 && ADC_SAMPLE_DELAY > 0
-    // Delay to allow the multiplexer outputs to settle
-    HAL_TIM_Base_Start_IT(&tim_handle);
-#else
-    // Immediately start the next conversion
-    conversion_start();
-#endif
+    scan_next();
   }
 }
 
