@@ -25,13 +25,13 @@
             "^[A-Z][0-9]{1,2}$": {
               "oneOf": [
                 {
-                  "maximum": 256,
+                  "maximum": 255,
                   "minimum": 1,
                   "type": "integer"
                 },
                 {
                   "items": {
-                    "maximum": 256,
+                    "maximum": 255,
                     "minimum": 0,
                     "type": "integer"
                   },
@@ -319,7 +319,7 @@
       "properties": {
         "key": {
           "description": "Key number, starting from 1",
-          "maximum": 256,
+          "maximum": 255,
           "minimum": 1,
           "type": "integer"
         },

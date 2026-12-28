@@ -23,10 +23,10 @@ if __name__ == "__main__":
         "-a",
         type=Decimal,
         required=True,
-        description="Constant obtained from fitting the curve",
+        help="Constant obtained from fitting the curve",
     )
     parser.add_argument(
-        "-i", type=int, default=1024, description="Number of entries in the LUT"
+        "-i", type=int, default=1024, help="Number of entries in the LUT"
     )
     parser = parser.parse_args()
 
@@ -39,4 +39,4 @@ if __name__ == "__main__":
         denom = (Decimal(1) + a * Decimal(i)).log10()
         lut.append(round(numer / denom))
 
-    print(f"{{{", ".join(str(x) for x in lut)}}}")
+    print("{" + ", ".join(str(x) for x in lut) + "}")

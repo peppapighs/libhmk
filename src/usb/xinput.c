@@ -162,7 +162,7 @@ static void xinput_release_buttons(void) {
 void xinput_task(void) {
   if (!eeconfig->options.xinput_enabled && report.buttons == 0 &&
       memcmp(&last_report, &default_report, sizeof(xinput_report_t)) == 0)
-    // Early exist if nothing is pressed, and nothing has changed since the last
+    // Early exit if nothing is pressed, and nothing has changed since the last
     // report to avoid the computation below.
     return;
 

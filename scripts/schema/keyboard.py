@@ -37,7 +37,7 @@ ROOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 Pin = Annotated[str, Field(pattern=r"^[A-Z][0-9]{1,2}$")]
 
 # Keys are numbered from 1, in the same order as the default keymap.
-KeyNumber = Annotated[int, Field(ge=1, le=256)]
+KeyNumber = Annotated[int, Field(ge=1, le=255)]
 
 
 class KeyboardModel(BaseModel):
@@ -169,7 +169,7 @@ class KeyboardAnalog(KeyboardModel):
         Annotated[
             Annotated[KeyNumber, Tag("key")]
             | Annotated[
-                list[Annotated[int, Field(ge=0, le=256)]],
+                list[Annotated[int, Field(ge=0, le=255)]],
                 Tag("keys"),
             ],
             Discriminator(lambda v: "keys" if isinstance(v, list) else "key"),

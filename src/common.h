@@ -50,7 +50,7 @@
 #endif
 
 _Static_assert(1 <= NUM_PROFILES && NUM_PROFILES <= 8,
-               "NUM_PROFILES must be between 1 and 16");
+               "NUM_PROFILES must be between 1 and 8");
 
 #if !defined(NUM_LAYERS)
 #error "NUM_LAYERS is not defined"
@@ -63,8 +63,8 @@ _Static_assert(1 <= NUM_LAYERS && NUM_LAYERS <= 8,
 #error "NUM_KEYS is not defined"
 #endif
 
-_Static_assert(1 <= NUM_KEYS && NUM_KEYS <= 256,
-               "NUM_KEYS must be between 1 and 256");
+_Static_assert(1 <= NUM_KEYS && NUM_KEYS <= 255,
+               "NUM_KEYS must be between 1 and 255");
 
 #if !defined(NUM_ADVANCED_KEYS)
 #error "NUM_ADVANCED_KEYS is not defined"

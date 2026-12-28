@@ -99,7 +99,7 @@ jobs:
             .pio/build/${{ matrix.keyboard }}/firmware.elf
 
   release:
-    name: Create Releast Draft
+    name: Create Release Draft
     if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest

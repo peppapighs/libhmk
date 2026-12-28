@@ -42,12 +42,6 @@
 #define MATRIX_CALIBRATION_EPSILON 5
 #endif
 
-#if !defined(MATRIX_INACTIVITY_TIMEOUT)
-// Inactivity timeout in milliseconds. Bottom-out threshold will be saved after
-// there is no change to the threshold of any key for this duration.
-#define MATRIX_INACTIVITY_TIMEOUT 3000
-#endif
-
 //--------------------------------------------------------------------+
 // Key Matrix
 //--------------------------------------------------------------------+

@@ -24,8 +24,7 @@
 /**
  * @brief Initialize the CRC32 module
  *
- * A default implementation is provided but can be overriden.
- * acceleration.
+ * A default implementation is provided but can be overridden.
  *
  * @return None
  */

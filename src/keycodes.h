@@ -321,14 +321,6 @@ typedef enum {
 #define PF(profile) (SP_PF_MIN | (profile))
 #define PF_GET_PROFILE(kc) ((kc) & 0x07)
 
-#define IS_KEYBOARD_KEYCODE(kc) (KC_A <= (kc) && (kc) <= KC_LANGUAGE_5)
-#define IS_MODIFIER_KEYCODE(kc) (KC_LEFT_CTRL <= (kc) && (kc) <= KC_RIGHT_GUI)
-#define IS_SYSTEM_KEYCODE(kc)                                                  \
-  (KC_SYSTEM_POWER <= (kc) && (kc) <= KC_SYSTEM_WAKE)
-#define IS_CONSUMER_KEYCODE(kc) (KC_AUDIO_MUTE <= (kc) && (kc) <= KC_LAUNCHPAD)
-#define IS_MOUSE_KEYCODE(kc)                                                   \
-  (SP_MOUSE_BUTTON_1 <= (kc) && (kc) <= SP_MOUSE_BUTTON_5)
-
 //--------------------------------------------------------------------+
 // Keycode Ranges
 //--------------------------------------------------------------------+

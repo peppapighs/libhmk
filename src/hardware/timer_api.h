@@ -46,16 +46,3 @@ __attribute__((always_inline)) static inline uint32_t
 timer_elapsed(uint32_t since) {
   return timer_read() - since;
 }
-
-/**
- * @brief Delay for a given amount of time
- *
- * @param ms Time to delay in milliseconds
- *
- * @return None
- */
-__attribute__((always_inline)) static inline void timer_delay(uint32_t ms) {
-  uint32_t start = timer_read();
-  while (timer_elapsed(start) < ms)
-    ;
-}
