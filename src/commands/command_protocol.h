@@ -59,6 +59,18 @@ typedef enum {
   COMMAND_UNKNOWN = 255,
 } command_id_t;
 
+// Result of a command
+typedef enum {
+  COMMAND_OK = 0,
+  COMMAND_ERROR_UNKNOWN_COMMAND,
+  // Invalid parameter or content
+  COMMAND_ERROR_INVALID,
+  // The configuration has changed, but it may be lost after a reboot.
+  COMMAND_ERROR_NOT_SAVED,
+  // The command was rejected and not processed.
+  COMMAND_ERROR_REJECTED,
+} command_status_t;
+
 //---------------------------------------------------------------------+
 // Input Report Structures
 //---------------------------------------------------------------------+
@@ -204,6 +216,9 @@ typedef struct __attribute__((packed)) {
     gamepad_options_t gamepad_options;
     // For `COMMAND_GET_ADVANCED_KEYS` and `COMMAND_GET_MACROS`
     command_out_staged_profile_t staged_profile;
+
+    // For `COMMAND_UNKNOWN`
+    uint8_t error;
   };
 } command_out_buffer_t;
 

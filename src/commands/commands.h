@@ -45,7 +45,7 @@ void command_init(void);
  * be processed in the next call to `command_task`. The command is rejected if
  * its length is not `RAW_HID_EP_SIZE`, or if the response to a previous command
  * has not been sent yet. The response of a rejected command is
- * `COMMAND_UNKNOWN`.
+ * `COMMAND_UNKNOWN` with the reason `COMMAND_ERROR_REJECTED`.
  *
  * @param buf Command buffer
  * @param len Buffer length in bytes

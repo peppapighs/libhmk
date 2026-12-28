@@ -30,7 +30,7 @@
 // Helper macro to verify command parameters
 #define COMMAND_VERIFY(cond)                                                   \
   if (!(cond)) {                                                               \
-    return false;                                                              \
+    return COMMAND_ERROR_INVALID;                                              \
   }
 
 static const uint8_t keyboard_metadata[] = {KEYBOARD_METADATA};
@@ -74,11 +74,15 @@ bool command_enqueue(const uint8_t *buf, uint16_t len) {
 // Commands
 //--------------------------------------------------------------------+
 
-static bool command_firmware_version(const command_in_buffer_t *in,
-                                     command_out_buffer_t *out) {
+static command_status_t command_write_status(bool success) {
+  return success ? COMMAND_OK : COMMAND_ERROR_NOT_SAVED;
+}
+
+static command_status_t command_firmware_version(const command_in_buffer_t *in,
+                                                 command_out_buffer_t *out) {
   out->firmware_version = FIRMWARE_VERSION;
 
-  return true;
+  return COMMAND_OK;
 }
 
 static void command_schedule_restart(void (*func)(void)) {
@@ -86,37 +90,37 @@ static void command_schedule_restart(void (*func)(void)) {
   restart_since = timer_read();
 }
 
-static bool command_reboot(const command_in_buffer_t *in,
-                           command_out_buffer_t *out) {
+static command_status_t command_reboot(const command_in_buffer_t *in,
+                                       command_out_buffer_t *out) {
   command_schedule_restart(board_reset);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_bootloader(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_bootloader(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   command_schedule_restart(board_enter_bootloader);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_factory_reset(const command_in_buffer_t *in,
-                                  command_out_buffer_t *out) {
+static command_status_t command_factory_reset(const command_in_buffer_t *in,
+                                              command_out_buffer_t *out) {
   const bool success = eeconfig_reset();
   layout_load_advanced_keys();
 
-  return success;
+  return command_write_status(success);
 }
 
-static bool command_recalibrate(const command_in_buffer_t *in,
-                                command_out_buffer_t *out) {
+static command_status_t command_recalibrate(const command_in_buffer_t *in,
+                                            command_out_buffer_t *out) {
   matrix_recalibrate(true);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_analog_info(const command_in_buffer_t *in,
-                                command_out_buffer_t *out) {
+static command_status_t command_analog_info(const command_in_buffer_t *in,
+                                            command_out_buffer_t *out) {
   const command_in_analog_info_t *p = &in->analog_info;
   command_out_analog_info_t *o = out->analog_info;
 
@@ -128,42 +132,42 @@ static bool command_analog_info(const command_in_buffer_t *in,
     o[i].distance = key_matrix[i + p->offset].distance;
   }
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_get_calibration(const command_in_buffer_t *in,
-                                    command_out_buffer_t *out) {
+static command_status_t command_get_calibration(const command_in_buffer_t *in,
+                                                command_out_buffer_t *out) {
   out->calibration = eeconfig->calibration;
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_calibration(const command_in_buffer_t *in,
-                                    command_out_buffer_t *out) {
-  return EECONFIG_WRITE(calibration, &in->calibration);
+static command_status_t command_set_calibration(const command_in_buffer_t *in,
+                                                command_out_buffer_t *out) {
+  return command_write_status(EECONFIG_WRITE(calibration, &in->calibration));
 }
 
-static bool command_get_profile(const command_in_buffer_t *in,
-                                command_out_buffer_t *out) {
+static command_status_t command_get_profile(const command_in_buffer_t *in,
+                                            command_out_buffer_t *out) {
   out->current_profile = eeconfig->current_profile;
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_get_options(const command_in_buffer_t *in,
-                                command_out_buffer_t *out) {
+static command_status_t command_get_options(const command_in_buffer_t *in,
+                                            command_out_buffer_t *out) {
   out->options = eeconfig->options;
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_options(const command_in_buffer_t *in,
-                                command_out_buffer_t *out) {
-  return EECONFIG_WRITE(options, &in->options);
+static command_status_t command_set_options(const command_in_buffer_t *in,
+                                            command_out_buffer_t *out) {
+  return command_write_status(EECONFIG_WRITE(options, &in->options));
 }
 
-static bool command_reset_profile(const command_in_buffer_t *in,
-                                  command_out_buffer_t *out) {
+static command_status_t command_reset_profile(const command_in_buffer_t *in,
+                                              command_out_buffer_t *out) {
   const command_in_reset_profile_t *p = &in->reset_profile;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -172,11 +176,11 @@ static bool command_reset_profile(const command_in_buffer_t *in,
   if (p->profile == eeconfig->current_profile)
     layout_load_advanced_keys();
 
-  return success;
+  return command_write_status(success);
 }
 
-static bool command_duplicate_profile(const command_in_buffer_t *in,
-                                      command_out_buffer_t *out) {
+static command_status_t command_duplicate_profile(const command_in_buffer_t *in,
+                                                  command_out_buffer_t *out) {
   const command_in_duplicate_profile_t *p = &in->duplicate_profile;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -187,11 +191,11 @@ static bool command_duplicate_profile(const command_in_buffer_t *in,
   if (p->profile == eeconfig->current_profile)
     layout_load_advanced_keys();
 
-  return success;
+  return command_write_status(success);
 }
 
-static bool command_get_keymap(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_get_keymap(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   const command_in_keymap_t *p = &in->keymap;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -203,11 +207,11 @@ static bool command_get_keymap(const command_in_buffer_t *in,
          M_MIN(M_ARRAY_SIZE(out->keymap), (uint32_t)(NUM_KEYS - p->offset)) *
              sizeof(uint8_t));
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_get_metadata(const command_in_buffer_t *in,
-                                 command_out_buffer_t *out) {
+static command_status_t command_get_metadata(const command_in_buffer_t *in,
+                                             command_out_buffer_t *out) {
   const command_in_metadata_t *p = &in->metadata;
 
   COMMAND_VERIFY(p->offset < sizeof(keyboard_metadata));
@@ -216,18 +220,19 @@ static bool command_get_metadata(const command_in_buffer_t *in,
   memcpy(out->metadata.metadata, &keyboard_metadata[p->offset],
          M_MIN(sizeof(out->metadata.metadata), out->metadata.len));
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_get_serial(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_get_serial(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   board_serial(out->serial);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_save_calibration_threshold(const command_in_buffer_t *in,
-                                               command_out_buffer_t *out) {
+static command_status_t
+command_save_calibration_threshold(const command_in_buffer_t *in,
+                                   command_out_buffer_t *out) {
   uint16_t bottom_out_threshold[NUM_KEYS];
 
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
@@ -238,15 +243,16 @@ static bool command_save_calibration_threshold(const command_in_buffer_t *in,
           key_matrix[i].adc_bottom_out_value - key_matrix[i].adc_rest_value;
   }
 
-  return EECONFIG_WRITE(bottom_out_threshold, bottom_out_threshold);
+  return command_write_status(
+      EECONFIG_WRITE(bottom_out_threshold, bottom_out_threshold));
 }
 
 //--------------------------------------------------------------------+
 // Per-Profile Commands
 //--------------------------------------------------------------------+
 
-static bool command_set_keymap(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_set_keymap(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   const command_in_keymap_t *p = &in->keymap;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -255,12 +261,13 @@ static bool command_set_keymap(const command_in_buffer_t *in,
   COMMAND_VERIFY(p->len <= M_ARRAY_SIZE(p->keymap) &&
                  p->len <= NUM_KEYS - p->offset);
 
-  return EECONFIG_WRITE_N(profiles[p->profile].keymap[p->layer][p->offset],
-                          p->keymap, sizeof(uint8_t) * p->len);
+  return command_write_status(
+      EECONFIG_WRITE_N(profiles[p->profile].keymap[p->layer][p->offset],
+                       p->keymap, sizeof(uint8_t) * p->len));
 }
 
-static bool command_get_actuation_map(const command_in_buffer_t *in,
-                                      command_out_buffer_t *out) {
+static command_status_t command_get_actuation_map(const command_in_buffer_t *in,
+                                                  command_out_buffer_t *out) {
   const command_in_actuation_map_t *p = &in->actuation_map;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -272,11 +279,11 @@ static bool command_get_actuation_map(const command_in_buffer_t *in,
                (uint32_t)(NUM_KEYS - p->offset)) *
              sizeof(actuation_t));
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_actuation_map(const command_in_buffer_t *in,
-                                      command_out_buffer_t *out) {
+static command_status_t command_set_actuation_map(const command_in_buffer_t *in,
+                                                  command_out_buffer_t *out) {
   const command_in_actuation_map_t *p = &in->actuation_map;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -286,12 +293,13 @@ static bool command_set_actuation_map(const command_in_buffer_t *in,
   for (uint32_t i = 0; i < p->len; i++)
     COMMAND_VERIFY(p->actuation_map[i].continuous <= 1);
 
-  return EECONFIG_WRITE_N(profiles[p->profile].actuation_map[p->offset],
-                          p->actuation_map, sizeof(actuation_t) * p->len);
+  return command_write_status(
+      EECONFIG_WRITE_N(profiles[p->profile].actuation_map[p->offset],
+                       p->actuation_map, sizeof(actuation_t) * p->len));
 }
 
-static bool command_get_advanced_keys(const command_in_buffer_t *in,
-                                      command_out_buffer_t *out) {
+static command_status_t command_get_advanced_keys(const command_in_buffer_t *in,
+                                                  command_out_buffer_t *out) {
   const command_in_staged_profile_t *p = &in->staged_profile;
   const uint32_t advanced_keys_size =
       sizeof(eeconfig->profiles[p->profile].advanced_keys);
@@ -306,11 +314,11 @@ static bool command_get_advanced_keys(const command_in_buffer_t *in,
              p->offset,
          out->staged_profile.len);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_advanced_keys(const command_in_buffer_t *in,
-                                      command_out_buffer_t *out) {
+static command_status_t command_set_advanced_keys(const command_in_buffer_t *in,
+                                                  command_out_buffer_t *out) {
   const command_in_staged_profile_t *p = &in->staged_profile;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -318,8 +326,8 @@ static bool command_set_advanced_keys(const command_in_buffer_t *in,
   return command_stage_advanced_keys(p);
 }
 
-static bool command_get_macros(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_get_macros(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   const command_in_staged_profile_t *p = &in->staged_profile;
   const uint32_t macros_size = sizeof(eeconfig->profiles[p->profile].macros);
 
@@ -332,11 +340,11 @@ static bool command_get_macros(const command_in_buffer_t *in,
          (const uint8_t *)eeconfig->profiles[p->profile].macros + p->offset,
          out->staged_profile.len);
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_macros(const command_in_buffer_t *in,
-                               command_out_buffer_t *out) {
+static command_status_t command_set_macros(const command_in_buffer_t *in,
+                                           command_out_buffer_t *out) {
   const command_in_staged_profile_t *p = &in->staged_profile;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -344,28 +352,30 @@ static bool command_set_macros(const command_in_buffer_t *in,
   return command_stage_macros(p);
 }
 
-static bool command_get_tick_rate(const command_in_buffer_t *in,
-                                  command_out_buffer_t *out) {
+static command_status_t command_get_tick_rate(const command_in_buffer_t *in,
+                                              command_out_buffer_t *out) {
   const command_in_tick_rate_t *p = &in->tick_rate;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
 
   out->tick_rate = eeconfig->profiles[p->profile].tick_rate;
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_tick_rate(const command_in_buffer_t *in,
-                                  command_out_buffer_t *out) {
+static command_status_t command_set_tick_rate(const command_in_buffer_t *in,
+                                              command_out_buffer_t *out) {
   const command_in_tick_rate_t *p = &in->tick_rate;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
 
-  return EECONFIG_WRITE(profiles[p->profile].tick_rate, &p->tick_rate);
+  return command_write_status(
+      EECONFIG_WRITE(profiles[p->profile].tick_rate, &p->tick_rate));
 }
 
-static bool command_get_gamepad_buttons(const command_in_buffer_t *in,
-                                        command_out_buffer_t *out) {
+static command_status_t
+command_get_gamepad_buttons(const command_in_buffer_t *in,
+                            command_out_buffer_t *out) {
   const command_in_gamepad_buttons_t *p = &in->gamepad_buttons;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -377,11 +387,12 @@ static bool command_get_gamepad_buttons(const command_in_buffer_t *in,
                (uint32_t)(NUM_KEYS - p->offset)) *
              sizeof(uint8_t));
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_gamepad_buttons(const command_in_buffer_t *in,
-                                        command_out_buffer_t *out) {
+static command_status_t
+command_set_gamepad_buttons(const command_in_buffer_t *in,
+                            command_out_buffer_t *out) {
   const command_in_gamepad_buttons_t *p = &in->gamepad_buttons;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
@@ -389,35 +400,39 @@ static bool command_set_gamepad_buttons(const command_in_buffer_t *in,
   COMMAND_VERIFY(p->len <= M_ARRAY_SIZE(p->gamepad_buttons) &&
                  p->len <= NUM_KEYS - p->offset);
 
-  return EECONFIG_WRITE_N(profiles[p->profile].gamepad_buttons[p->offset],
-                          p->gamepad_buttons, sizeof(uint8_t) * p->len);
+  return command_write_status(
+      EECONFIG_WRITE_N(profiles[p->profile].gamepad_buttons[p->offset],
+                       p->gamepad_buttons, sizeof(uint8_t) * p->len));
 }
 
-static bool command_get_gamepad_options(const command_in_buffer_t *in,
-                                        command_out_buffer_t *out) {
+static command_status_t
+command_get_gamepad_options(const command_in_buffer_t *in,
+                            command_out_buffer_t *out) {
   const command_in_gamepad_options_t *p = &in->gamepad_options;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
 
   out->gamepad_options = eeconfig->profiles[p->profile].gamepad_options;
 
-  return true;
+  return COMMAND_OK;
 }
 
-static bool command_set_gamepad_options(const command_in_buffer_t *in,
-                                        command_out_buffer_t *out) {
+static command_status_t
+command_set_gamepad_options(const command_in_buffer_t *in,
+                            command_out_buffer_t *out) {
   const command_in_gamepad_options_t *p = &in->gamepad_options;
 
   COMMAND_VERIFY(p->profile < NUM_PROFILES);
 
-  return EECONFIG_WRITE(profiles[p->profile].gamepad_options,
-                        &p->gamepad_options);
+  return command_write_status(EECONFIG_WRITE(
+      profiles[p->profile].gamepad_options, &p->gamepad_options));
 }
 
-// Command handlers. Each handler returns whether the command was successful.
+// Command handlers
 static const struct {
   uint8_t command_id;
-  bool (*handler)(const command_in_buffer_t *in, command_out_buffer_t *out);
+  command_status_t (*handler)(const command_in_buffer_t *in,
+                              command_out_buffer_t *out);
 } commands[] = {
     {COMMAND_FIRMWARE_VERSION, command_firmware_version},
     {COMMAND_REBOOT, command_reboot},
@@ -463,16 +478,21 @@ static void command_process(void) {
   memset(out_buf, 0, sizeof(out_buf));
 
   // Unknown commands have no handler
-  bool success = false;
+  command_status_t status = COMMAND_ERROR_UNKNOWN_COMMAND;
   for (uint32_t i = 0; i < M_ARRAY_SIZE(commands); i++) {
     if (commands[i].command_id == in->command_id) {
-      success = commands[i].handler(in, out);
+      status = commands[i].handler(in, out);
       break;
     }
   }
 
-  // Echo the command ID back to the host if successful
-  out->command_id = success ? in->command_id : COMMAND_UNKNOWN;
+  if (status == COMMAND_OK) {
+    // Echo the command ID back to the host if successful
+    out->command_id = in->command_id;
+  } else {
+    out->command_id = COMMAND_UNKNOWN;
+    out->error = status;
+  }
 }
 
 void command_task(void) {
@@ -483,6 +503,7 @@ void command_task(void) {
   } else if (!command_response_pending && num_rejected_commands > 0) {
     memset(out_buf, 0, sizeof(out_buf));
     out_buf[0] = COMMAND_UNKNOWN;
+    out_buf[1] = COMMAND_ERROR_REJECTED;
     num_rejected_commands--;
     command_response_pending = true;
   }

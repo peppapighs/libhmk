@@ -195,6 +195,15 @@ static wear_leveling_status_t wear_leveling_write_consolidated(void) {
   return status;
 }
 
+/**
+ * @brief Write the cache to the consolidated data, and clear the write log
+ *
+ * If `WL_DUAL_BANK` is not defined, the only bank is erased first. The virtual
+ * storage may be lost or corrupted if the power is lost before this function
+ * returns.
+ *
+ * @return Wear leveling status
+ */
 static wear_leveling_status_t wear_leveling_consolidate_force(void) {
   wear_leveling_status_t status = WL_STATUS_FAILED;
 

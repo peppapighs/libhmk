@@ -119,8 +119,8 @@ bool wear_leveling_read(uint32_t addr, void *buf, uint32_t len);
  * is not defined, we stop using the flash until the next reboot. The cache is
  * still updated, but the changes may be lost after the reboot.
  *
- * If `WL_DUAL_BANK` is not defined, the entire virtual storage is lost if the
- * write fails while consolidating the cache.
+ * If `WL_DUAL_BANK` is not defined, the entire virtual storage may be lost if
+ * the write fails, or if the power is lost, while consolidating the cache.
  *
  * @param addr Address to write to
  * @param buf Buffer to write from

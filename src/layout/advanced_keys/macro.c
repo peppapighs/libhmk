@@ -16,7 +16,6 @@
 #include "layout/advanced_keys/macro.h"
 
 #include "hardware/hardware.h"
-#include "keycodes.h"
 #include "layout/key_actions.h"
 #include "lib/macros.h"
 #include "storage/eeconfig.h"

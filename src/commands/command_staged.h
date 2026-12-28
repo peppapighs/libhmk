@@ -36,9 +36,10 @@ void command_reset_staged_buffer(void);
  *
  * @param p Staged protocol payload
  *
- * @return `true` if the stage was successful
+ * @return Command status
  */
-bool command_stage_advanced_keys(const command_in_staged_profile_t *p);
+command_status_t
+command_stage_advanced_keys(const command_in_staged_profile_t *p);
 
 /**
  * @brief Stage the macros to be written to the persistent configuration
@@ -47,6 +48,6 @@ bool command_stage_advanced_keys(const command_in_staged_profile_t *p);
  *
  * @param p Staged protocol payload
  *
- * @return `true` if the stage was successful
+ * @return Command status
  */
-bool command_stage_macros(const command_in_staged_profile_t *p);
+command_status_t command_stage_macros(const command_in_staged_profile_t *p);

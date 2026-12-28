@@ -62,6 +62,11 @@ void eeconfig_init(void) {
   eeconfig = (const eeconfig_t *)wl_cache;
   if (!eeconfig_is_latest_version() && !migration_try_migrate())
     eeconfig_reset();
+
+  if (eeconfig->current_profile >= NUM_PROFILES) {
+    const uint8_t profile = 0;
+    EECONFIG_WRITE(current_profile, &profile);
+  }
 }
 
 // Helper macro for writing rvalue

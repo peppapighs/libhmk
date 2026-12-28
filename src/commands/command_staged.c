@@ -45,7 +45,7 @@ typedef struct {
   command_in_staged_profile_t *p;
   uint32_t field_size;
   uint32_t item_size;
-  bool (*write_func)(void);
+  command_status_t (*write_func)(void);
 } command_staged_write_t;
 
 static command_staged_buffer_t staged_buffer;
@@ -97,18 +97,18 @@ static bool command_is_valid_advanced_key(const advanced_key_t *ak) {
  *
  * Caller must make sure that the staged advanced key is complete.
  *
- * @return `true` if the advanced key is valid and the write was successful
+ * @return Command status
  */
-static bool command_write_staged_advanced_key(void) {
+static command_status_t command_write_staged_advanced_key(void) {
   if (staged_buffer.staged_id != COMMAND_STAGED_ADVANCED_KEYS)
-    return false;
+    return COMMAND_ERROR_INVALID;
 
   const uint8_t profile = staged_buffer.profile;
   const uint8_t key_index = staged_buffer.offset / sizeof(advanced_key_t);
 
   if (profile >= NUM_PROFILES || key_index >= NUM_ADVANCED_KEYS ||
       !command_is_valid_advanced_key(&staged_buffer.data.advanced_key))
-    return false;
+    return COMMAND_ERROR_INVALID;
 
   const bool success = EECONFIG_WRITE_N(
       profiles[profile].advanced_keys[key_index],
@@ -117,7 +117,7 @@ static bool command_write_staged_advanced_key(void) {
   if (profile == eeconfig->current_profile)
     layout_load_advanced_keys();
 
-  return success;
+  return success ? COMMAND_OK : COMMAND_ERROR_NOT_SAVED;
 }
 
 /**
@@ -125,18 +125,18 @@ static bool command_write_staged_advanced_key(void) {
  *
  * Caller must make sure that the staged macro node is complete.
  *
- * @return `true` if the macro node is valid and the write was successful
+ * @return Command status
  */
-static bool command_write_staged_macro(void) {
+static command_status_t command_write_staged_macro(void) {
   if (staged_buffer.staged_id != COMMAND_STAGED_MACROS)
-    return false;
+    return COMMAND_ERROR_INVALID;
 
   const uint8_t profile = staged_buffer.profile;
   const uint8_t node_id = staged_buffer.offset / sizeof(macro_node_t);
 
   if (profile >= NUM_PROFILES || node_id >= NUM_MACRO_NODES ||
       !command_is_valid_macro_node(&staged_buffer.data.macro_node))
-    return false;
+    return COMMAND_ERROR_INVALID;
 
   const bool success =
       EECONFIG_WRITE_N(profiles[profile].macros[node_id],
@@ -145,22 +145,23 @@ static bool command_write_staged_macro(void) {
   if (profile == eeconfig->current_profile)
     layout_load_advanced_keys();
 
-  return success;
+  return success ? COMMAND_OK : COMMAND_ERROR_NOT_SAVED;
 }
 
 /**
  * @brief Stage the staged protocol payload to be written at a later time to
  * prevent partial writes to the persistent configuration
  *
- * @return `true` if the stage was successful
+ * @return Command status
  */
-__attribute__((always_inline)) static inline bool
+__attribute__((always_inline)) static inline command_status_t
 command_stage_write(const command_staged_write_t args) {
+  command_status_t status = COMMAND_ERROR_INVALID;
   const uint8_t staged_id = args.staged_id;
   const command_in_staged_profile_t *p = args.p;
   const uint32_t field_size = args.field_size;
   const uint32_t item_size = args.item_size;
-  bool (*write_func)(void) = args.write_func;
+  command_status_t (*write_func)(void) = args.write_func;
 
   if (p->offset + p->len > field_size || p->len > M_ARRAY_SIZE(p->data) ||
       p->len == 0)
@@ -187,8 +188,8 @@ command_stage_write(const command_staged_write_t args) {
            write_len);
 
     if (p->len - i >= item_size - current_item_offset) {
-      const bool success = write_func();
-      if (!success)
+      status = write_func();
+      if (status != COMMAND_OK)
         goto fail;
     }
 
@@ -196,14 +197,15 @@ command_stage_write(const command_staged_write_t args) {
     i += write_len;
   }
 
-  return true;
+  return COMMAND_OK;
 
 fail:
   command_reset_staged_buffer();
-  return false;
+  return status;
 }
 
-bool command_stage_advanced_keys(const command_in_staged_profile_t *p) {
+command_status_t
+command_stage_advanced_keys(const command_in_staged_profile_t *p) {
   return command_stage_write((command_staged_write_t){
       .staged_id = COMMAND_STAGED_ADVANCED_KEYS,
       .p = (command_in_staged_profile_t *)p,
@@ -213,7 +215,7 @@ bool command_stage_advanced_keys(const command_in_staged_profile_t *p) {
   });
 }
 
-bool command_stage_macros(const command_in_staged_profile_t *p) {
+command_status_t command_stage_macros(const command_in_staged_profile_t *p) {
   return command_stage_write((command_staged_write_t){
       .staged_id = COMMAND_STAGED_MACROS,
       .p = (command_in_staged_profile_t *)p,

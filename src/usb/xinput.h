@@ -66,6 +66,7 @@ typedef enum {
   XINPUT_BUTTON_X = M_BIT(14),
   XINPUT_BUTTON_Y = M_BIT(15),
 } xinput_buttons_bm_t;
+
 typedef struct __attribute__((packed)) {
   uint8_t report_id;
   uint8_t report_size;
