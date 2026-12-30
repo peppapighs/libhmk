@@ -37,9 +37,22 @@
 #endif
 
 #if !defined(MATRIX_CALIBRATION_EPSILON)
-// Minimum change in ADC values required to update the calibration values. This
-// is used to mitigate the inconsistency of the Hall effect sensors.
+// Minimum change in ADC values required to update the bottom-out value, and how
+// far the rest value is above the ADC value of a released key. This is used to
+// mitigate the inconsistency of the Hall effect sensors.
 #define MATRIX_CALIBRATION_EPSILON 5
+#endif
+
+#if !defined(MATRIX_DRIFT_MAX_DIFFERENCE)
+// The rest value follows ADC values that differ by less than this from the
+// expected ADC value of a released key to mitigate the sensor drift.
+#define MATRIX_DRIFT_MAX_DIFFERENCE 8
+#endif
+
+#if !defined(MATRIX_DRIFT_INTERVAL)
+// Time between two updates of the rest values in milliseconds. Each update
+// moves a rest value by at most 1 to follow the drift of a released key.
+#define MATRIX_DRIFT_INTERVAL 60000
 #endif
 
 //--------------------------------------------------------------------+

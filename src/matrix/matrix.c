@@ -80,6 +80,9 @@ key_state_t key_matrix[NUM_KEYS];
 // Bitmap for tracking which keys have Rapid Trigger disabled
 static bitmap_t rapid_trigger_disabled[] = MAKE_BITMAP(NUM_KEYS);
 
+// Time when the rest values were last updated
+static uint32_t last_rest_update;
+
 void matrix_init(void) { matrix_recalibrate(false); }
 
 void matrix_recalibrate(bool reset_bottom_out_threshold) {
@@ -126,6 +129,33 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
     // the updated rest value
     key_matrix[i].adc_bottom_out_value =
         matrix_bottom_out_value(i, key_matrix[i].adc_rest_value);
+  }
+
+  last_rest_update = timer_read();
+}
+
+static void matrix_follow_drift(void) {
+  if (timer_elapsed(last_rest_update) < MATRIX_DRIFT_INTERVAL)
+    return;
+
+  last_rest_update = timer_read();
+  for (uint32_t i = 0; i < NUM_KEYS; i++) {
+    key_state_t *k = &key_matrix[i];
+    const int32_t diff =
+        k->adc_filtered - (k->adc_rest_value - MATRIX_CALIBRATION_EPSILON);
+
+    if (M_ABS(diff) >= MATRIX_DRIFT_MAX_DIFFERENCE)
+      continue;
+
+    // The bottom-out value moves too, so that the range of the key is the same.
+    if (diff < 0) {
+      k->adc_rest_value--;
+      k->adc_bottom_out_value--;
+    } else if (diff > 0 && k->adc_rest_value < ADC_MAX_VALUE) {
+      k->adc_rest_value++;
+      k->adc_bottom_out_value =
+          M_MIN(k->adc_bottom_out_value + 1, ADC_MAX_VALUE);
+    }
   }
 }
 
@@ -208,6 +238,8 @@ void matrix_scan(void) {
       }
     }
   }
+
+  matrix_follow_drift();
 }
 
 void matrix_disable_rapid_trigger(uint8_t key, bool disable) {
