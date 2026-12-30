@@ -111,3 +111,15 @@ uint32_t board_serial(char *buf);
  * @return Current cycle count
  */
 uint32_t board_cycle_count(void);
+
+/**
+ * @brief Wait for a given amount of time
+ *
+ * This function should only be used for short delays since it blocks the
+ * program.
+ *
+ * @param us Time to wait in microseconds
+ *
+ * @return None
+ */
+void board_delay_us(uint32_t us);

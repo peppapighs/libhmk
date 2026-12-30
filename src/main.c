@@ -17,6 +17,7 @@
 #include "hardware/crc32.h"
 #include "hardware/hardware.h"
 #include "layout/layout.h"
+#include "matrix/analog.h"
 #include "matrix/matrix.h"
 #include "matrix/sensor_power.h"
 #include "storage/eeconfig.h"

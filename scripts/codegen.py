@@ -80,7 +80,7 @@ def get_scan_groups(kb_json: Keyboard, driver: Driver):
     groups = [list(analog.inputs)]
     if (
         analog.power is not None
-        and analog.power.mode == KeyboardAnalogPowerMode.CYCLE
+        and analog.power.mode != KeyboardAnalogPowerMode.ALWAYS_ON
         and len(analog.power.groups) > 1
     ):
         groups = list(analog.power.groups.values())
@@ -196,6 +196,8 @@ def get_sensor_power_defines(kb_json: Keyboard, driver: Driver):
         "ADC_POWER_SETTLE_TIME": power.settle_time_us,
         "ADC_POWER_STAGGER_TIME": power.stagger_time_us,
     }
+    if power.mode == KeyboardAnalogPowerMode.OVERLAP:
+        defines["ADC_POWER_OVERLAP"] = None
     if power.suspend != KeyboardAnalogPowerSuspend.KEEP_ON:
         defines["SENSOR_POWER_SUSPEND"] = None
     if power.suspend == KeyboardAnalogPowerSuspend.POLL:

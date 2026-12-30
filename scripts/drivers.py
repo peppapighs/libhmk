@@ -163,14 +163,12 @@ def spi_flash(size: int):
 
 @dataclass
 class ADC:
-    # ADC resolutions supported by the analog driver
+    # ADC resolutions supported by the ADC driver
     resolutions: list[int]
     # ADC input pin names, in the same order as the ADC channels
     input_pins: list[str]
-    # Maximum delay in microseconds supported by the timer of the analog driver
+    # Maximum delay in microseconds supported by the timer of the ADC driver
     max_delay: int
-    # Whether the analog driver supports sensor power groups
-    supports_power_groups: bool = False
 
 
 @dataclass
@@ -268,8 +266,8 @@ STM32F446XX = Driver(
                 "C4",
                 "C5",
             ],
-            # 16-bit timer at 180MHz
-            max_delay=364,
+            # 16-bit timer at 2MHz
+            max_delay=32767,
         ),
         hse_values=range(4000000, 26000001, 1000000),
         gpio_ports="ABC",
@@ -277,6 +275,23 @@ STM32F446XX = Driver(
             [f"GPIO{pin[0]}" for pin in pins],
             [f"GPIO_PIN_{pin[1:]}" for pin in pins],
         ),
+        spi={
+            1: SPI(
+                sck={"A5": 5, "B3": 5},
+                miso={"A6": 5, "B4": 5},
+                mosi={"A7": 5, "B5": 5},
+            ),
+            2: SPI(
+                sck={"A9": 5, "B10": 5, "B13": 5, "C7": 5},
+                miso={"B14": 5, "C2": 5},
+                mosi={"B15": 5, "C1": 7, "C3": 5},
+            ),
+            3: SPI(
+                sck={"B3": 6, "C10": 6},
+                miso={"B4": 6, "C11": 6},
+                mosi={"B0": 7, "B2": 7, "B5": 6, "C1": 5, "C12": 6},
+            ),
+        },
         usb_pins={"fs": ["A11", "A12"], "hs": ["B14", "B15"]},
     ),
 )
@@ -325,7 +340,6 @@ def at32f405xx_driver(board: str, sector_size: int, ram_size: int):
                     "C4",
                     "C5",
                 ],
-                supports_power_groups=True,
                 # 16-bit timer at 2MHz
                 max_delay=32767,
             ),

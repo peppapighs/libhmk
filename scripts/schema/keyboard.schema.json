@@ -60,7 +60,7 @@
       "additionalProperties": false,
       "properties": {
         "num_readings": {
-          "description": "Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `src/hardware/analog_api.h`.",
+          "description": "Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `src/matrix/analog.h`.",
           "maximum": 255,
           "minimum": 1,
           "type": "integer"
@@ -89,7 +89,7 @@
           "type": "array"
         },
         "settle_time_us": {
-          "description": "Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `src/hardware/analog_api.h`.",
+          "description": "Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `src/matrix/analog.h`.",
           "minimum": 0,
           "type": "integer"
         }
@@ -106,7 +106,7 @@
         "mode": {
           "$ref": "#/$defs/KeyboardAnalogPowerMode",
           "default": "cycle",
-          "description": "`always_on` to keep all the groups powered, or `cycle` to only power the group being read"
+          "description": "`always_on` to keep all the groups powered, `cycle` to only power the group being read, or `overlap` to also power the next group so that it settles while the current one is read. `overlap` is faster than `cycle`, but it needs at least 3 groups."
         },
         "active_high": {
           "default": false,
@@ -121,7 +121,7 @@
         },
         "stagger_time_us": {
           "default": 20,
-          "description": "Delay in microseconds between powering on each group. Only used in `always_on` mode with more than one group.",
+          "description": "Delay in microseconds between powering on each group. Only used in `always_on` mode with more than one group, and in `overlap` mode. In `overlap` mode, it is also the minimum delay between powering on the next group and reading the current one, since powering on a group disturbs the supply voltage for about 15 us.",
           "maximum": 10000,
           "minimum": 0,
           "type": "integer"
@@ -165,7 +165,8 @@
     "KeyboardAnalogPowerMode": {
       "enum": [
         "always_on",
-        "cycle"
+        "cycle",
+        "overlap"
       ],
       "title": "KeyboardAnalogPowerMode",
       "type": "string"

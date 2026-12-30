@@ -93,3 +93,9 @@ uint32_t board_serial(char *buf) {
 }
 
 uint32_t board_cycle_count(void) { return DWT->CYCCNT; }
+
+void board_delay_us(uint32_t us) {
+  const uint32_t start = board_cycle_count();
+  while (board_cycle_count() - start < (F_CPU / 1000000) * us)
+    ;
+}

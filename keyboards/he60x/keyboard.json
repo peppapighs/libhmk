@@ -19,8 +19,9 @@
       "A4": [54, 62, 52, 63, 39, 55, 40, 64]
     },
     "power": {
-      "mode": "cycle",
+      "mode": "overlap",
       "settle_time_us": 150,
+      "stagger_time_us": 40,
       "groups": {
         "C9": ["A3", "A7"],
         "C8": ["A2", "A6"],
@@ -28,7 +29,7 @@
         "C6": ["A0", "A4"]
       }
     },
-    "filter": { "num_readings": 2, "ema_alpha_exponent": 1 }
+    "filter": { "num_readings": 2 }
   },
   "storage": {
     "type": "spi_flash",

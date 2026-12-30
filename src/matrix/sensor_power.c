@@ -16,6 +16,7 @@
 #include "matrix/sensor_power.h"
 
 #include "hardware/hardware.h"
+#include "matrix/analog.h"
 #include "tusb.h"
 
 #if defined(SENSOR_POWER_SUSPEND)

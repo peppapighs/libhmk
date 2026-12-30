@@ -16,17 +16,11 @@
 #pragma once
 
 #include "common.h"
+#include "hardware/hardware.h"
 
 //--------------------------------------------------------------------+
 // Analog Configuration
 //--------------------------------------------------------------------+
-
-// Maximum ADC value
-#define ADC_MAX_VALUE ((1 << ADC_RESOLUTION) - 1)
-
-#if !defined(ADC_CHANNEL_PORTS) || !defined(ADC_CHANNEL_PINS)
-#error "ADC_CHANNEL_PORTS and ADC_CHANNEL_PINS are not defined"
-#endif
 
 #if !defined(ADC_NUM_READINGS)
 // Number of times each key is read in every scan
@@ -74,20 +68,22 @@ _Static_assert(1 <= ADC_NUM_READINGS && ADC_NUM_READINGS <= 255,
 
 // The ADC inputs in each scan group are read together. If there is more than
 // one scan group, each scan group corresponds to a power group, and only the
-// power group being read is powered. Otherwise, all the power groups are
-// powered.
-#if !defined(ADC_NUM_SCAN_GROUPS) || !defined(ADC_NUM_SCAN_INPUTS) ||          \
-    !defined(ADC_SCAN_CHANNELS) || !defined(ADC_SCAN_MATRIX)
+// power group being read is powered. If ADC_POWER_OVERLAP is defined, the next
+// power group is also powered so that it settles before we read it. If there is
+// only one scan group, all the power groups are powered.
+#if !defined(ADC_NUM_SCAN_GROUPS) || !defined(ADC_SCAN_CHANNELS) ||            \
+    !defined(ADC_SCAN_MATRIX)
 #error "ADC scan groups are not defined"
 #endif
-
-_Static_assert(0 < ADC_NUM_SCAN_INPUTS &&
-                   ADC_NUM_SCAN_INPUTS <= ADC_NUM_CHANNELS,
-               "Invalid number of ADC inputs");
 
 _Static_assert(ADC_NUM_SCAN_GROUPS == 1 ||
                    ADC_NUM_SCAN_GROUPS == ADC_NUM_POWER_GROUPS,
                "Invalid number of ADC scan groups");
+
+#if defined(ADC_POWER_OVERLAP)
+_Static_assert(ADC_NUM_SCAN_GROUPS >= 3,
+               "ADC_POWER_OVERLAP requires at least 3 scan groups");
+#endif
 
 //--------------------------------------------------------------------+
 // Analog API
@@ -96,9 +92,8 @@ _Static_assert(ADC_NUM_SCAN_GROUPS == 1 ||
 /**
  * @brief Initialize the analog module
  *
- * This function should initialize the ADC peripheral and any other peripherals
- * needed to scan the keys. In a non-blocking implementation, this function
- * can be used to start the ADC conversion loop.
+ * This function initializes the GPIO and ADC drivers, and starts the scan loop.
+ * It returns after the first scan is completed.
  *
  * @return None
  */
@@ -107,9 +102,7 @@ void analog_init(void);
 /**
  * @brief Analog task
  *
- * This function will be called before reading the ADC values. In a blocking
- * implementation, this function can be used to start and wait for the ADC
- * conversion to complete.
+ * This function will be called before reading the ADC values.
  *
  * @return None
  */

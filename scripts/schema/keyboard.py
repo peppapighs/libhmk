@@ -79,7 +79,7 @@ class KeyboardAnalogMux(KeyboardModel):
     settle_time_us: int | None = Field(
         default=None,
         ge=0,
-        description="Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `src/hardware/analog_api.h`.",
+        description="Delay in microseconds to allow the multiplexer outputs to settle. Default to `ADC_SAMPLE_DELAY` in `src/matrix/analog.h`.",
     )
 
 
@@ -88,6 +88,8 @@ class KeyboardAnalogPowerMode(str, Enum):
     ALWAYS_ON = "always_on"
     # Only power the group being read
     CYCLE = "cycle"
+    # Power the group being read, and the next one to hide the settling time of the next group
+    OVERLAP = "overlap"
 
 
 class KeyboardAnalogPowerSuspend(str, Enum):
@@ -100,7 +102,7 @@ class KeyboardAnalogPowerSuspend(str, Enum):
 class KeyboardAnalogPower(KeyboardModel):
     mode: KeyboardAnalogPowerMode = Field(
         default=KeyboardAnalogPowerMode.CYCLE,
-        description="`always_on` to keep all the groups powered, or `cycle` to only power the group being read",
+        description="`always_on` to keep all the groups powered, `cycle` to only power the group being read, or `overlap` to also power the next group so that it settles while the current one is read. `overlap` is faster than `cycle`, but it needs at least 3 groups.",
     )
     active_high: bool = Field(
         default=False,
@@ -115,7 +117,7 @@ class KeyboardAnalogPower(KeyboardModel):
         default=20,
         ge=0,
         le=10000,
-        description="Delay in microseconds between powering on each group. Only used in `always_on` mode with more than one group.",
+        description="Delay in microseconds between powering on each group. Only used in `always_on` mode with more than one group, and in `overlap` mode. In `overlap` mode, it is also the minimum delay between powering on the next group and reading the current one, since powering on a group disturbs the supply voltage for about 15 us.",
     )
     suspend: KeyboardAnalogPowerSuspend = Field(
         default=KeyboardAnalogPowerSuspend.POLL,
@@ -139,7 +141,7 @@ class KeyboardAnalogFilter(KeyboardModel):
         default=None,
         ge=1,
         le=255,
-        description="Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `src/hardware/analog_api.h`.",
+        description="Number of times each key is read in every scan. Higher values reject more noise spikes but result in slower scans. Default to `ADC_NUM_READINGS` in `src/matrix/analog.h`.",
     )
     ema_alpha_exponent: int | None = Field(
         default=None,
@@ -472,7 +474,7 @@ def validate_layout(kb_json: Keyboard) -> Iterator[str]:
                 if name not in options:
                     yield f'{path}: Unknown layout option "{name}"{suggest(name, list(options))}'
                 elif choice not in options[name]:
-                    yield f"{path}: Expected the choice of \"{name}\" to be one of {json.dumps(options[name])}, but got {json.dumps(choice)}"
+                    yield f'{path}: Expected the choice of "{name}" to be one of {json.dumps(options[name])}, but got {json.dumps(choice)}'
 
     for name in options:
         if name not in used_options:
@@ -537,17 +539,18 @@ def validate_analog(kb_json: Keyboard, driver: Driver) -> Iterator[str]:
     if power is None:
         return
 
-    if not adc.supports_power_groups:
-        yield f"analog.power: Not supported on {driver_name}"
     if (
         "poll_interval_ms" in power.model_fields_set
         and power.suspend != KeyboardAnalogPowerSuspend.POLL
     ):
         yield "analog.power.poll_interval_ms: Only used if `suspend` is `poll`"
     if "stagger_time_us" in power.model_fields_set and (
-        power.mode != KeyboardAnalogPowerMode.ALWAYS_ON or len(power.groups) == 1
+        power.mode == KeyboardAnalogPowerMode.CYCLE
+        or (power.mode == KeyboardAnalogPowerMode.ALWAYS_ON and len(power.groups) == 1)
     ):
-        yield "analog.power.stagger_time_us: Only used in `always_on` mode with more than one group"
+        yield "analog.power.stagger_time_us: Only used in `always_on` mode with more than one group, and in `overlap` mode"
+    if power.mode == KeyboardAnalogPowerMode.OVERLAP and len(power.groups) < 3:
+        yield f"analog.power.groups: Expected at least 3 groups in `overlap` mode, but got {len(power.groups)}"
 
     # Mapping from ADC pins to their power group
     groups: dict[str, str] = {}

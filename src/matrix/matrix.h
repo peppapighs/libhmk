@@ -27,25 +27,34 @@
 #endif
 
 #if !defined(MATRIX_EMA_ALPHA_EXPONENT)
-// Exponent of the minimum alpha parameter of the adaptive exponential moving
-// average (EMA) filter used to smooth the ADC values. Higher values will result
-// in smoother but slower changes in the filtered ADC values. The alpha
-// parameter is used in the following formula:
-//   alpha = min(1, 1 / 2^MATRIX_EMA_ALPHA_EXPONENT + |x_n - y_{n-1}| / 8)
-//   y_n = alpha * x_n + (1 - alpha) * y_{n-1}
-#define MATRIX_EMA_ALPHA_EXPONENT 2
+// Exponent of the alpha parameter of the adaptive exponential moving average
+// (EMA) filter used to smooth the ADC values. Higher values will result in
+// smoother but slower changes in the filtered ADC values. See
+// `src/matrix/filter.h` for the formula.
+#define MATRIX_EMA_ALPHA_EXPONENT 3
+#endif
+
+#if !defined(MATRIX_MIN_HYSTERESIS)
+// Minimum hysteresis of the filtered ADC values. The calibration process sets
+// the hysteresis of each key according to its noise. Higher values reject more
+// noise but result in a larger change required to detect a key movement.
+#define MATRIX_MIN_HYSTERESIS 4
+#endif
+
+#if !defined(MATRIX_MAX_HYSTERESIS)
+// Maximum hysteresis of the filtered ADC values
+#define MATRIX_MAX_HYSTERESIS 16
 #endif
 
 #if !defined(MATRIX_CALIBRATION_EPSILON)
-// Minimum change in ADC values required to update the bottom-out value, and how
-// far the rest value is above the ADC value of a released key. This is used to
-// mitigate the inconsistency of the Hall effect sensors.
+// Minimum change in ADC values required to update the bottom-out value. This is
+// used to mitigate the inconsistency of the Hall effect sensors.
 #define MATRIX_CALIBRATION_EPSILON 5
 #endif
 
 #if !defined(MATRIX_DRIFT_MAX_DIFFERENCE)
-// The rest value follows ADC values that differ by less than this from the
-// expected ADC value of a released key to mitigate the sensor drift.
+// The rest value follows ADC values that differ from it by less than this to
+// mitigate the sensor drift.
 #define MATRIX_DRIFT_MAX_DIFFERENCE 8
 #endif
 

@@ -18,54 +18,10 @@
 #include "hardware/hardware.h"
 #include "lib/bitmap.h"
 #include "lib/macros.h"
+#include "matrix/analog.h"
 #include "matrix/distance.h"
+#include "matrix/filter.h"
 #include "storage/eeconfig.h"
-
-#define FILTER_FRACTION_BITS 12
-#define FILTER_ONE (1 << FILTER_FRACTION_BITS)
-
-_Static_assert(0 <= MATRIX_EMA_ALPHA_EXPONENT && MATRIX_EMA_ALPHA_EXPONENT <= 8,
-               "Invalid exponent of the alpha parameter");
-
-// Filtered ADC values with fractional bits to reduce rounding errors
-static int32_t filter_state[NUM_KEYS];
-
-// Difference between the raw ADC value and the filtered ADC value
-__attribute__((always_inline)) static inline int32_t
-matrix_filter_diff(uint8_t key, uint16_t value) {
-#if defined(MATRIX_INVERT_ADC_VALUES)
-  value = ADC_MAX_VALUE - value;
-#endif
-  return ((int32_t)value << FILTER_FRACTION_BITS) - filter_state[key];
-}
-
-// Update the filtered ADC value of the specified key. Return false if there are
-// no new raw ADC values.
-__attribute__((always_inline)) static inline bool
-matrix_filter_update(uint8_t key) {
-  uint16_t readings[ADC_NUM_READINGS];
-  if (!analog_read(key, readings))
-    return false;
-
-  int32_t diff = matrix_filter_diff(key, readings[0]);
-
-  // We use the reading closest to the filtered ADC value assuming that a noise
-  // spike cannot affect all readings at once.
-  for (uint32_t i = 1; i < ADC_NUM_READINGS; i++) {
-    const int32_t new_diff = matrix_filter_diff(key, readings[i]);
-    if (M_ABS(new_diff) < M_ABS(diff))
-      diff = new_diff;
-  }
-
-  const int32_t alpha =
-      (FILTER_ONE >> MATRIX_EMA_ALPHA_EXPONENT) + M_ABS(diff) / 8;
-  filter_state[key] +=
-      alpha >= FILTER_ONE ? diff : (diff * alpha) >> FILTER_FRACTION_BITS;
-  key_matrix[key].adc_filtered =
-      (uint16_t)((filter_state[key] + FILTER_ONE / 2) >> FILTER_FRACTION_BITS);
-
-  return true;
-}
 
 __attribute__((always_inline)) static inline uint16_t
 matrix_bottom_out_value(uint8_t key, uint16_t rest_value) {
@@ -76,6 +32,9 @@ matrix_bottom_out_value(uint8_t key, uint16_t rest_value) {
 }
 
 key_state_t key_matrix[NUM_KEYS];
+
+// Filter state of each key
+static filter_state_t filters[NUM_KEYS];
 
 // Bitmap for tracking which keys have Rapid Trigger disabled
 static bitmap_t rapid_trigger_disabled[] = MAKE_BITMAP(NUM_KEYS);
@@ -92,9 +51,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
   }
 
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
+    filter_init(&filters[i], eeconfig->calibration.initial_rest_value);
     key_matrix[i].adc_filtered = eeconfig->calibration.initial_rest_value;
-    filter_state[i] = (int32_t)eeconfig->calibration.initial_rest_value
-                      << FILTER_FRACTION_BITS;
     key_matrix[i].adc_rest_value = eeconfig->calibration.initial_rest_value;
     key_matrix[i].adc_bottom_out_value =
         matrix_bottom_out_value(i, eeconfig->calibration.initial_rest_value);
@@ -104,27 +62,55 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
     key_matrix[i].is_pressed = false;
   }
 
-  // We only calibrate the rest value. The bottom-out value will be updated
-  // during the scan process.
+  // Sum and number of the absolute differences between the raw ADC values and
+  // the EMA
+  uint32_t noise_sum[NUM_KEYS] = {0};
+  uint32_t noise_count[NUM_KEYS] = {0};
+  // Smallest and largest EMA since the last key movement
+  int32_t ema_min[NUM_KEYS] = {0};
+  int32_t ema_max[NUM_KEYS] = {0};
+
+  // We only calibrate the rest value and the hysteresis. The bottom-out value
+  // will be updated during the scan process.
   const uint32_t calibration_start = timer_read();
-  while (timer_elapsed(calibration_start) < MATRIX_CALIBRATION_DURATION) {
+  uint32_t elapsed;
+  while ((elapsed = timer_elapsed(calibration_start)) <
+         MATRIX_CALIBRATION_DURATION) {
     // Run the analog task to possibly update the ADC values
     analog_task();
 
     for (uint32_t i = 0; i < NUM_KEYS; i++) {
+      uint16_t readings[ADC_NUM_READINGS];
+      if (!analog_read((uint8_t)i, readings))
+        continue;
+
+      const int32_t diff = filter_diff(&filters[i], readings[0]);
+      key_matrix[i].adc_filtered = filter_update(&filters[i], readings);
+
+      // We wait for the EMA to settle before measuring the noise. A larger sum
+      // is a key movement instead of noise, so we restart the range.
+      const int32_t ema = filters[i].ema;
+      if (elapsed < MATRIX_CALIBRATION_DURATION / 5 ||
+          M_ABS(filters[i].diff_sum) >= MATRIX_MAX_HYSTERESIS * FILTER_ONE) {
+        ema_min[i] = ema;
+        ema_max[i] = ema;
+      } else {
+        ema_min[i] = M_MIN(ema_min[i], ema);
+        ema_max[i] = M_MAX(ema_max[i], ema);
+        noise_sum[i] += (uint32_t)M_ABS(diff);
+        noise_count[i]++;
+      }
+
       // Track the smallest value seen during the calibration
-      if (matrix_filter_update((uint8_t)i) &&
-          key_matrix[i].adc_filtered < key_matrix[i].adc_rest_value)
-        key_matrix[i].adc_rest_value = key_matrix[i].adc_filtered;
+      key_matrix[i].adc_rest_value =
+          M_MIN(key_matrix[i].adc_rest_value, key_matrix[i].adc_filtered);
     }
   }
 
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
-    // Save the rest value just above the noise. Otherwise, the noise of a
-    // released key makes the travel distance flicker.
-    key_matrix[i].adc_rest_value =
-        M_MIN(key_matrix[i].adc_rest_value + MATRIX_CALIBRATION_EPSILON,
-              ADC_MAX_VALUE);
+    const uint32_t noise =
+        noise_count[i] > 0 ? noise_sum[i] / noise_count[i] : 0;
+    filter_set_hysteresis(&filters[i], (int32_t)noise, ema_max[i] - ema_min[i]);
     // Update the bottom-out value to be the minimum bottom-out value based on
     // the updated rest value
     key_matrix[i].adc_bottom_out_value =
@@ -141,8 +127,9 @@ static void matrix_follow_drift(void) {
   last_rest_update = timer_read();
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
     key_state_t *k = &key_matrix[i];
-    const int32_t diff =
-        k->adc_filtered - (k->adc_rest_value - MATRIX_CALIBRATION_EPSILON);
+    // We use the EMA since the filtered ADC value can lag behind it by up to
+    // the hysteresis.
+    const int32_t diff = filter_to_adc(filters[i].ema) - k->adc_rest_value;
 
     if (M_ABS(diff) >= MATRIX_DRIFT_MAX_DIFFERENCE)
       continue;
@@ -162,12 +149,24 @@ static void matrix_follow_drift(void) {
 void matrix_scan(void) {
   for (uint32_t i = 0; i < NUM_KEYS; i++) {
     // The key state only changes when there are new raw ADC values
-    if (!matrix_filter_update((uint8_t)i))
+    uint16_t readings[ADC_NUM_READINGS];
+    if (!analog_read((uint8_t)i, readings))
       continue;
 
     key_state_t *k = &key_matrix[i];
-    const uint16_t new_adc_filtered = k->adc_filtered;
     const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
+    const int32_t rest_value = filter_from_adc(k->adc_rest_value);
+    const int32_t hysteresis = filters[i].hysteresis;
+
+    filter_update(&filters[i], readings);
+    // The output can stay above the EMA of a released key after a light touch.
+    // We reset it so that the key stays released even if the EMA is noisy.
+    if (filters[i].ema < filters[i].output &&
+        filters[i].ema <= rest_value + 3 * hysteresis / 4)
+      filter_reset_output(&filters[i]);
+
+    const uint16_t new_adc_filtered = filter_to_adc(filters[i].output);
+    k->adc_filtered = new_adc_filtered;
 
     if (new_adc_filtered >=
         k->adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)
@@ -175,8 +174,11 @@ void matrix_scan(void) {
       // difference is at least the calibration epsilon.
       k->adc_bottom_out_value = new_adc_filtered;
 
-    k->distance = adc_to_distance(new_adc_filtered, k->adc_rest_value,
-                                  k->adc_bottom_out_value);
+    // The noise of a released key stays within the hysteresis.
+    k->distance = filters[i].output <= rest_value + hysteresis
+                      ? 0
+                      : adc_to_distance(new_adc_filtered, k->adc_rest_value,
+                                        k->adc_bottom_out_value);
 
     if (bitmap_get(rapid_trigger_disabled, i) | (actuation->rt_down == 0)) {
       k->key_dir = KEY_DIR_INACTIVE;

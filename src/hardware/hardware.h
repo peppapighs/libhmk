@@ -21,7 +21,7 @@
 // Hardware Headers
 //--------------------------------------------------------------------+
 
-#include "hardware/analog_api.h"
+#include "hardware/adc_api.h"
 #include "hardware/board_api.h"
 #include "hardware/flash_api.h"
 #include "hardware/spi_api.h"

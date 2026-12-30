@@ -19,3 +19,6 @@
 
 // Address of the 96-bit unique ID
 #define MCU_UID_ADDR ((const volatile uint8_t *)0x1FFFF7E8)
+
+// GPIO port
+typedef gpio_type gpio_port_t;

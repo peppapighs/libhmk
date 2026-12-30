@@ -24,6 +24,14 @@
 #define ADC_NUM_SAMPLE_CYCLES ADC_SAMPLETIME_7_5
 #endif
 
+// Number of timer ticks per microsecond. We use a lower timer frequency than
+// `F_CPU` to support a longer settle time.
+#define ADC_TIMER_TICKS 2
+
+// Maximum delay in microseconds supported by the 16-bit timer. It must match
+// `max_delay` in `scripts/drivers.py`.
+#define ADC_MAX_DELAY (65535 / ADC_TIMER_TICKS)
+
 // ADC resolution in bits, set by `scripts/codegen.py`
 #if ADC_RESOLUTION != 12
 #error "Unsupported ADC resolution"
